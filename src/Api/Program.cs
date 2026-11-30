@@ -7,6 +7,9 @@ using VideoProcessor.Api.Common;
 using VideoProcessor.Api.Features.Videos;
 using VideoProcessor.Api.Features.Videos.ConfirmUpload;
 using VideoProcessor.Api.Features.Videos.CreateUploadSlot;
+using VideoProcessor.Api.Features.Videos.GetVideo;
+using VideoProcessor.Api.Features.Videos.GetVideoDownload;
+using VideoProcessor.Api.Features.Videos.ListVideos;
 using VideoProcessor.Core;
 using VideoProcessor.Core.Data;
 using VideoProcessor.Core.Domain;
@@ -45,6 +48,13 @@ builder.Services.AddOptions<UploadOptions>()
     });
 builder.Services.AddScoped<CreateUploadSlotHandler>();
 builder.Services.AddScoped<ConfirmUploadHandler>();
+builder.Services.AddScoped<GetVideoHandler>();
+builder.Services.AddScoped<ListVideosHandler>();
+builder.Services.AddScoped<GetVideoDownloadHandler>();
+builder.Services.AddOptions<DownloadOptions>()
+    .BindConfiguration(DownloadOptions.SectionName)
+    .Validate(options => options.UrlLifetime > TimeSpan.Zero, "Downloads:UrlLifetime must be positive.")
+    .ValidateOnStart();
 
 var app = builder.Build();
 
@@ -82,5 +92,8 @@ app.MapGroup("/auth").WithTags("Auth").MapIdentityApi<User>().Finally(endpoint =
 var videos = app.MapGroup("/videos").WithTags("Videos");
 CreateUploadSlotEndpoint.Map(videos);
 ConfirmUploadEndpoint.Map(videos);
+GetVideoEndpoint.Map(videos);
+ListVideosEndpoint.Map(videos);
+GetVideoDownloadEndpoint.Map(videos);
 
 await app.RunAsync();

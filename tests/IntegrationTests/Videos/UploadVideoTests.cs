@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Azure;
 using Azure.Storage.Blobs;
 using VideoProcessor.IntegrationTests.Harness;
+using static VideoProcessor.IntegrationTests.Videos.VideoApi;
 
 namespace VideoProcessor.IntegrationTests.Videos;
 
@@ -186,25 +187,6 @@ public sealed class UploadVideoTests(AppFixture app)
         return (await response.Content.ReadFromJsonAsync<ConfirmedVideo>())!;
     }
 
-    private static async Task<UploadSlot> CreateSlot(HttpClient client, string fileName, long declaredSize)
-    {
-        var response = await client.PostAsJsonAsync("/videos", new { fileName, size = declaredSize });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<UploadSlot>())!;
-    }
-
-    private static string SampleClip(string name) => Path.Combine(AppContext.BaseDirectory, "SampleClips", name);
-
-    /// <summary>Creates an Upload slot and uploads the sample clip to it, as a client would, without confirming.</summary>
-    private static async Task<UploadSlot> CreateSlotAndUpload(HttpClient client, string sampleClip, string? fileName = null)
-    {
-        var path = SampleClip(sampleClip);
-        var slot = await CreateSlot(client, fileName ?? sampleClip, new FileInfo(path).Length);
-
-        await new BlobClient(slot.UploadUrl).UploadAsync(path);
-        return slot;
-    }
-
     private sealed record ConfirmedVideo(
         Guid Id,
         string FileName,
@@ -225,6 +207,4 @@ public sealed class UploadVideoTests(AppFixture app)
         bool HasAudio);
 
     private sealed record ValidationProblem(Dictionary<string, string[]> Errors);
-
-    private sealed record UploadSlot(Guid VideoId, Uri UploadUrl, DateTimeOffset ExpiresAt);
 }
