@@ -51,7 +51,10 @@ builder.Services.AddScoped<ConfirmUploadHandler>();
 builder.Services.AddScoped<GetVideoHandler>();
 builder.Services.AddScoped<ListVideosHandler>();
 builder.Services.AddScoped<GetVideoDownloadHandler>();
-builder.Services.AddOptions<DownloadOptions>().BindConfiguration(DownloadOptions.SectionName);
+builder.Services.AddOptions<DownloadOptions>()
+    .BindConfiguration(DownloadOptions.SectionName)
+    .Validate(options => options.UrlLifetime > TimeSpan.Zero, "Downloads:UrlLifetime must be positive.")
+    .ValidateOnStart();
 
 var app = builder.Build();
 
