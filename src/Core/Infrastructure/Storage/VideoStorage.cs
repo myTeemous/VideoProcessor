@@ -76,5 +76,9 @@ public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobSto
 
     /// <summary>A URL that can only read the one Video blob.</summary>
     public Uri GetVideoReadUrl(string blobName, TimeSpan lifetime) =>
-        Videos.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Read, time.GetUtcNow().Add(lifetime));
+        GetVideoReadUrl(blobName, time.GetUtcNow().Add(lifetime));
+
+    /// <summary>A URL that can only read the one Video blob, valid until <paramref name="expiresAt"/>.</summary>
+    public Uri GetVideoReadUrl(string blobName, DateTimeOffset expiresAt) =>
+        Videos.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Read, expiresAt);
 }

@@ -20,17 +20,6 @@ public sealed record ConfirmUploadResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ConfirmedAt);
 
-public sealed record MediaMetadataDto(
-    string Container,
-    double? DurationSeconds,
-    int? Width,
-    int? Height,
-    string? VideoCodec,
-    string? AudioCodec,
-    long? Bitrate,
-    double? FrameRate,
-    bool HasAudio);
-
 /// <summary>Validates an uploaded blob (ADR-0004) and makes its Video Ready or Rejected.</summary>
 public sealed class ConfirmUploadHandler(
     AppDbContext db,
@@ -131,18 +120,7 @@ public sealed class ConfirmUploadHandler(
         video.RejectionReason,
         video.DeclaredSize,
         video.Size,
-        video.Metadata is { } m
-            ? new MediaMetadataDto(
-                m.Container,
-                m.Duration?.TotalSeconds,
-                m.Width,
-                m.Height,
-                m.VideoCodec,
-                m.AudioCodec,
-                m.Bitrate,
-                m.FrameRate,
-                m.HasAudio)
-            : null,
+        MediaMetadataDto.From(video.Metadata),
         video.CreatedAt,
         video.ConfirmedAt);
 }

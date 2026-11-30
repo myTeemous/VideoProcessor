@@ -36,10 +36,14 @@ public sealed class AppFixture : IAsyncLifetime
     public HttpClient CreateClient() => Api.CreateClient();
 
     /// <summary>Registers a new User, logs in and returns a client that sends their bearer token.</summary>
-    public async Task<HttpClient> CreateAuthenticatedClientAsync()
+    /// <param name="settings">
+    /// Configuration to override for this client only: it then talks to a second Api instance on the same
+    /// database and storage account.
+    /// </param>
+    public async Task<HttpClient> CreateAuthenticatedClientAsync(IReadOnlyDictionary<string, string?>? settings = null)
     {
         const string password = "Correct-horse-1";
-        var client = CreateClient();
+        var client = settings is null ? CreateClient() : Api.WithSettings(settings).CreateClient();
         var email = $"user-{Guid.NewGuid():N}@example.com";
 
         var register = await client.PostAsJsonAsync("/auth/register", new { email, password });
