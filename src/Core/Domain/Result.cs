@@ -10,7 +10,7 @@ public enum ErrorType
 /// <summary>An expected business failure. <see cref="Code"/> is stable and machine-readable; <see cref="Message"/> is for people.</summary>
 /// <param name="Field">
 /// For a validation failure that concerns one request field, its JSON name, so it can be reported like the
-/// failures FluentValidation finds; used for checks that need facts a validator doesn't have, such as the Video's duration.
+/// failures FluentValidation finds; used for checks against stored data, such as the Video's duration (ADR-0006).
 /// </param>
 public sealed record Error(string Code, string Message, ErrorType Type, string? Field = null)
 {
