@@ -6,6 +6,7 @@ using Scalar.AspNetCore;
 using VideoProcessor.Api.Common;
 using VideoProcessor.Api.Features.Jobs.GetJob;
 using VideoProcessor.Api.Features.Jobs.GetOutputDownload;
+using VideoProcessor.Api.Features.Jobs.ListJobs;
 using VideoProcessor.Api.Features.Processing.ExtractThumbnail;
 using VideoProcessor.Api.Features.Videos;
 using VideoProcessor.Api.Features.Videos.ConfirmUpload;
@@ -56,6 +57,7 @@ builder.Services.AddScoped<ListVideosHandler>();
 builder.Services.AddScoped<GetVideoDownloadHandler>();
 builder.Services.AddScoped<ExtractThumbnailHandler>();
 builder.Services.AddScoped<GetJobHandler>();
+builder.Services.AddScoped<ListJobsHandler>();
 builder.Services.AddScoped<GetOutputDownloadHandler>();
 builder.Services.AddOptions<DownloadOptions>()
     .BindConfiguration(DownloadOptions.SectionName)
@@ -108,6 +110,7 @@ ExtractThumbnailEndpoint.Map(processing);
 
 var jobs = app.MapGroup("/jobs").WithTags("Jobs");
 GetJobEndpoint.Map(jobs);
+ListJobsEndpoint.Map(jobs);
 GetOutputDownloadEndpoint.Map(jobs);
 
 await app.RunAsync();
