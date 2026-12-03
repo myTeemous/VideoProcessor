@@ -30,6 +30,21 @@ public sealed class ResultMappingTests
     }
 
     [Fact]
+    public void Validation_error_on_a_field_becomes_a_400_validation_problem_keyed_by_that_field()
+    {
+        Result<int> result = Error.Validation(
+            "job.timestamp_out_of_range", "'Timestamp Seconds' must be less than 2 seconds.", field: "timestampSeconds");
+
+        var problem = result.ToHttpResult(value => TypedResults.Ok(value))
+            .Should().BeOfType<ValidationProblem>().Subject;
+
+        problem.StatusCode.Should().Be(400);
+        problem.ProblemDetails.Errors.Should().ContainKey("timestampSeconds")
+            .WhoseValue.Should().Equal("'Timestamp Seconds' must be less than 2 seconds.");
+        problem.ProblemDetails.Extensions.Should().Contain("code", "job.timestamp_out_of_range");
+    }
+
+    [Fact]
     public void Not_found_error_becomes_a_404_problem()
     {
         Result<int> result = Error.NotFound("Video.NotFound", "The Video was not found.");

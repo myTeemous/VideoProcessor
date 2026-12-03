@@ -8,6 +8,13 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Testcontainers.Azurite;
 using Testcontainers.PostgreSql;
+using Azure.Storage.Blobs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using VideoProcessor.Core.Data;
+using VideoProcessor.Core.Domain;
+using VideoProcessor.Core.Infrastructure;
+using VideoProcessor.Core.Infrastructure.Storage;
 using VideoProcessor.Worker;
 
 namespace VideoProcessor.IntegrationTests.Harness;
@@ -26,6 +33,13 @@ public sealed class AppFixture : IAsyncLifetime
 
     /// <summary>The maximum upload size the Api runs with in tests: small enough for a test to exceed with a real blob.</summary>
     public const long MaxUploadSizeBytes = 5 * 1024 * 1024;
+
+    /// <summary>How long an idle Worker waits, on its fake clock, before looking for Pending Jobs again.</summary>
+    public static readonly TimeSpan WorkerPollInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>Where the Worker creates each Job's working directory.</summary>
+    private readonly string _workingDirectory =
+        Path.Combine(Path.GetTempPath(), $"videoprocessor-tests-{Guid.NewGuid():N}");
 
     private ApiFactory? _api;
     private IHost? _worker;
@@ -56,6 +70,34 @@ public sealed class AppFixture : IAsyncLifetime
         return client;
     }
 
+    /// <summary>Whether the Worker's working directory for the Job still exists.</summary>
+    public bool JobWorkingDirectoryExists(Guid jobId) =>
+        Directory.Exists(Path.Combine(_workingDirectory, jobId.ToString("N")));
+
+    /// <summary>Reads a local media file's metadata with FFprobe.</summary>
+    public async Task<MediaMetadata> ProbeAsync(string path)
+    {
+        var probe = await Api.Services.GetRequiredService<IVideoProcessor>().ProbeAsync(path, CancellationToken.None);
+        probe.IsSuccess.Should().BeTrue("'{0}' should be readable media", path);
+        return probe.Value;
+    }
+
+    /// <summary>
+    /// Overwrites a confirmed Video's stored file, which no endpoint can do. Lets a test make FFmpeg fail on a Video
+    /// that passed Confirm.
+    /// </summary>
+    public async Task ReplaceVideoFileAsync(Guid videoId, BinaryData content)
+    {
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var blobName = await db.Videos.Where(v => v.Id == videoId).Select(v => v.BlobName).SingleAsync();
+
+        var blob = scope.ServiceProvider.GetRequiredService<BlobServiceClient>()
+            .GetBlobContainerClient(scope.ServiceProvider.GetRequiredService<IOptions<BlobStorageOptions>>().Value.VideosContainer)
+            .GetBlobClient(blobName);
+        await blob.UploadAsync(content, overwrite: true);
+    }
+
     private ApiFactory Api => _api ?? throw new InvalidOperationException("Fixture not initialised.");
 
     public async Task InitializeAsync()
@@ -75,6 +117,11 @@ public sealed class AppFixture : IAsyncLifetime
 
         var workerBuilder = WorkerHost.CreateBuilder([]);
         workerBuilder.Configuration.AddInMemoryCollection(settings);
+        workerBuilder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Worker:PollInterval"] = WorkerPollInterval.ToString(),
+            ["Worker:WorkingDirectory"] = _workingDirectory,
+        });
         workerBuilder.Services.AddSingleton<TimeProvider>(Time);
         _worker = workerBuilder.Build();
         await _worker.StartAsync();
@@ -94,5 +141,10 @@ public sealed class AppFixture : IAsyncLifetime
         }
 
         await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _azurite.DisposeAsync().AsTask());
+
+        if (Directory.Exists(_workingDirectory))
+        {
+            Directory.Delete(_workingDirectory, recursive: true);
+        }
     }
 }

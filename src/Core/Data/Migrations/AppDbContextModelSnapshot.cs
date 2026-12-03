@@ -173,6 +173,61 @@ namespace VideoProcessor.Core.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("VideoProcessor.Core.Domain.Job", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ClaimedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Parameters")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("VideoId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VideoId");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("Jobs");
+                });
+
             modelBuilder.Entity("VideoProcessor.Core.Domain.User", b =>
                 {
                     b.Property<string>("Id")
@@ -343,6 +398,95 @@ namespace VideoProcessor.Core.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("VideoProcessor.Core.Domain.Job", b =>
+                {
+                    b.HasOne("VideoProcessor.Core.Domain.Video", null)
+                        .WithMany()
+                        .HasForeignKey("VideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsOne("VideoProcessor.Core.Domain.Output", "Output", b1 =>
+                        {
+                            b1.Property<Guid>("JobId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("BlobName")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)");
+
+                            b1.Property<string>("ContentType")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)");
+
+                            b1.Property<string>("MediaType")
+                                .IsRequired()
+                                .HasMaxLength(16)
+                                .HasColumnType("character varying(16)");
+
+                            b1.Property<long>("Size")
+                                .HasColumnType("bigint");
+
+                            b1.HasKey("JobId");
+
+                            b1.HasIndex("BlobName")
+                                .IsUnique();
+
+                            b1.ToTable("Outputs", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("JobId");
+
+                            b1.OwnsOne("VideoProcessor.Core.Domain.MediaMetadata", "Metadata", b2 =>
+                                {
+                                    b2.Property<Guid>("OutputJobId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<string>("AudioCodec")
+                                        .HasMaxLength(32)
+                                        .HasColumnType("character varying(32)");
+
+                                    b2.Property<long?>("Bitrate")
+                                        .HasColumnType("bigint");
+
+                                    b2.Property<string>("Container")
+                                        .IsRequired()
+                                        .HasMaxLength(32)
+                                        .HasColumnType("character varying(32)");
+
+                                    b2.Property<TimeSpan?>("Duration")
+                                        .HasColumnType("interval");
+
+                                    b2.Property<double?>("FrameRate")
+                                        .HasColumnType("double precision");
+
+                                    b2.Property<int?>("Height")
+                                        .HasColumnType("integer");
+
+                                    b2.Property<string>("VideoCodec")
+                                        .HasMaxLength(32)
+                                        .HasColumnType("character varying(32)");
+
+                                    b2.Property<int?>("Width")
+                                        .HasColumnType("integer");
+
+                                    b2.HasKey("OutputJobId");
+
+                                    b2.ToTable("Outputs");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("OutputJobId");
+                                });
+
+                            b1.Navigation("Metadata")
+                                .IsRequired();
+                        });
+
+                    b.Navigation("Output");
                 });
 
             modelBuilder.Entity("VideoProcessor.Core.Domain.Video", b =>

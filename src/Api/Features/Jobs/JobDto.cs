@@ -1,0 +1,56 @@
+using System.Text.Json.Serialization;
+using VideoProcessor.Api.Common;
+using VideoProcessor.Core.Domain;
+
+namespace VideoProcessor.Api.Features.Jobs;
+
+/// <summary>
+/// A Job as the API shows it. Shared because every processing endpoint returns the Job it created, in the same shape
+/// that getting the Job returns.
+/// </summary>
+public sealed record JobDto(
+    Guid Id,
+    Guid VideoId,
+    Operation Operation,
+    JobParametersDto Parameters,
+    JobStatus Status,
+    string? ErrorMessage,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? CompletedAt,
+    OutputDto? Output)
+{
+    public static JobDto From(Job job) => new(
+        job.Id,
+        job.VideoId,
+        job.Operation,
+        JobParametersDto.From(job.Parameters),
+        job.Status,
+        job.ErrorMessage,
+        job.CreatedAt,
+        job.StartedAt,
+        job.CompletedAt,
+        job.Output is { } output ? OutputDto.From(output) : null);
+}
+
+/// <summary>An Operation's parameters; <c>operation</c> says which shape the rest of the object has.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "operation")]
+[JsonDerivedType(typeof(ThumbnailParametersDto), nameof(Operation.ThumbnailExtraction))]
+public abstract record JobParametersDto
+{
+    public static JobParametersDto From(OperationParameters parameters) => parameters switch
+    {
+        ThumbnailParameters thumbnail => new ThumbnailParametersDto(thumbnail.Timestamp.TotalSeconds),
+        _ => throw new ArgumentOutOfRangeException(
+            nameof(parameters), parameters.GetType().Name, "No DTO for this Operation's parameters."),
+    };
+}
+
+public sealed record ThumbnailParametersDto(double TimestampSeconds) : JobParametersDto;
+
+/// <summary>The file a Completed Job produced. An image's metadata has only its container, width and height.</summary>
+public sealed record OutputDto(OutputMediaType MediaType, long Size, string ContentType, MediaMetadataDto Metadata)
+{
+    public static OutputDto From(Output output) =>
+        new(output.MediaType, output.Size, output.ContentType, MediaMetadataDto.From(output.Metadata)!);
+}

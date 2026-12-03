@@ -183,7 +183,7 @@ Users should be able to retrieve the status of their processing jobs.
 - Result<T> pattern for error handling (no exceptions for flow control)
 - File-scoped namespaces
 - Always pass CancellationToken to async methods
-- All request validation in FluentValidation validators, auto-registered via assembly scanning
+- Request-shape validation (required fields, ranges, allowed values) in FluentValidation validators, auto-registered via assembly scanning. Checks against stored data (e.g. a timestamp within the Video's duration) go in the handler after the 404 and 409 checks and return `Error.Validation(code, message, field)` (ADR-0006)
 - Always create a new branch based off of main when making changes
 
 ### Patterns We DON'T Use (Never Suggest)

@@ -1,4 +1,5 @@
 using VideoProcessor.Core;
+using VideoProcessor.Worker.JobProcessing;
 
 namespace VideoProcessor.Worker;
 
@@ -9,6 +10,17 @@ public static class WorkerHost
     {
         var builder = Host.CreateApplicationBuilder(args);
         builder.Services.AddCore();
+
+        builder.Services.AddOptions<JobProcessingOptions>()
+            .BindConfiguration(JobProcessingOptions.SectionName)
+            .Validate(o => o.Concurrency > 0, "Worker:Concurrency must be positive.")
+            .Validate(o => o.PollInterval > TimeSpan.Zero, "Worker:PollInterval must be positive.")
+            .Validate(o => o.LeaseDuration > TimeSpan.Zero, "Worker:LeaseDuration must be positive.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.WorkingDirectory), "Worker:WorkingDirectory is required.")
+            .ValidateOnStart();
+        builder.Services.AddScoped<JobRunner>();
+        builder.Services.AddHostedService<JobClaimLoop>();
+
         return builder;
     }
 }

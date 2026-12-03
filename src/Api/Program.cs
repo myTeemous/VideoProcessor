@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using VideoProcessor.Api.Common;
+using VideoProcessor.Api.Features.Jobs.GetJob;
+using VideoProcessor.Api.Features.Jobs.GetOutputDownload;
+using VideoProcessor.Api.Features.Processing.ExtractThumbnail;
 using VideoProcessor.Api.Features.Videos;
 using VideoProcessor.Api.Features.Videos.ConfirmUpload;
 using VideoProcessor.Api.Features.Videos.CreateUploadSlot;
@@ -51,6 +54,9 @@ builder.Services.AddScoped<ConfirmUploadHandler>();
 builder.Services.AddScoped<GetVideoHandler>();
 builder.Services.AddScoped<ListVideosHandler>();
 builder.Services.AddScoped<GetVideoDownloadHandler>();
+builder.Services.AddScoped<ExtractThumbnailHandler>();
+builder.Services.AddScoped<GetJobHandler>();
+builder.Services.AddScoped<GetOutputDownloadHandler>();
 builder.Services.AddOptions<DownloadOptions>()
     .BindConfiguration(DownloadOptions.SectionName)
     .Validate(options => options.UrlLifetime > TimeSpan.Zero, "Downloads:UrlLifetime must be positive.")
@@ -68,6 +74,7 @@ if (app.Environment.IsDevelopment())
 
     // Outside Development the blob containers are provisioned with the storage account.
     await app.Services.GetRequiredService<VideoStorage>().EnsureContainersExistAsync(app.Lifetime.ApplicationStopping);
+    await app.Services.GetRequiredService<OutputStorage>().EnsureContainerExistsAsync(app.Lifetime.ApplicationStopping);
 
     app.MapOpenApi().AllowAnonymous();
     app.MapScalarApiReference().AllowAnonymous();
@@ -95,5 +102,12 @@ ConfirmUploadEndpoint.Map(videos);
 GetVideoEndpoint.Map(videos);
 ListVideosEndpoint.Map(videos);
 GetVideoDownloadEndpoint.Map(videos);
+
+var processing = app.MapGroup("/videos").WithTags("Processing");
+ExtractThumbnailEndpoint.Map(processing);
+
+var jobs = app.MapGroup("/jobs").WithTags("Jobs");
+GetJobEndpoint.Map(jobs);
+GetOutputDownloadEndpoint.Map(jobs);
 
 await app.RunAsync();

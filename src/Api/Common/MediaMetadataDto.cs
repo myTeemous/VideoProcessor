@@ -1,8 +1,8 @@
 using VideoProcessor.Core.Domain;
 
-namespace VideoProcessor.Api.Features.Videos;
+namespace VideoProcessor.Api.Common;
 
-/// <summary>A Video's metadata as the API shows it. Shared because every slice that returns a Video shows the same shape.</summary>
+/// <summary>Media metadata as the API shows it, for Videos and Outputs alike.</summary>
 public sealed record MediaMetadataDto(
     string Container,
     double? DurationSeconds,

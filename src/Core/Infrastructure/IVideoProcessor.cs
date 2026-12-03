@@ -11,4 +11,15 @@ public interface IVideoProcessor
     /// throws when FFprobe can't run, can't reach the input or times out, since that says nothing about the file.
     /// </summary>
     Task<Result<MediaMetadata>> ProbeAsync(string input, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs an Operation on a local file, writes <paramref name="outputPath"/> and returns the output's metadata.
+    /// Fails, with a short message for the User, when FFmpeg rejects the input (a non-zero exit) or produces no
+    /// readable output: a verdict on this Job, which retrying won't change. Throws when FFmpeg can't be run at all.
+    /// </summary>
+    Task<Result<MediaMetadata>> RunOperationAsync(
+        OperationParameters parameters,
+        string inputPath,
+        string outputPath,
+        CancellationToken cancellationToken);
 }

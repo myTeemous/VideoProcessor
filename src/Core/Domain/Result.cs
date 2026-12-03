@@ -8,9 +8,14 @@ public enum ErrorType
 }
 
 /// <summary>An expected business failure. <see cref="Code"/> is stable and machine-readable; <see cref="Message"/> is for people.</summary>
-public sealed record Error(string Code, string Message, ErrorType Type)
+/// <param name="Field">
+/// For a validation failure that concerns one request field, its JSON name, so it can be reported like the
+/// failures FluentValidation finds; used for checks against stored data, such as the Video's duration (ADR-0006).
+/// </param>
+public sealed record Error(string Code, string Message, ErrorType Type, string? Field = null)
 {
-    public static Error Validation(string code, string message) => new(code, message, ErrorType.Validation);
+    public static Error Validation(string code, string message, string? field = null) =>
+        new(code, message, ErrorType.Validation, field);
 
     public static Error NotFound(string code, string message) => new(code, message, ErrorType.NotFound);
 

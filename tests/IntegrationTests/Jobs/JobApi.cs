@@ -1,0 +1,61 @@
+using System.Net;
+using System.Net.Http.Json;
+using VideoProcessor.IntegrationTests.Harness;
+
+namespace VideoProcessor.IntegrationTests.Jobs;
+
+/// <summary>Drives the processing and Jobs endpoints the way a client would.</summary>
+internal static class JobApi
+{
+    public static async Task<JobView> SubmitThumbnail(HttpClient client, Guid videoId, double timestampSeconds)
+    {
+        var response = await client.PostAsJsonAsync($"/videos/{videoId}/thumbnail", new { timestampSeconds });
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        return (await response.Content.ReadFromJsonAsync<JobView>())!;
+    }
+
+    /// <summary>
+    /// Polls the Job until it is Completed or Failed. Each round advances the Worker's fake clock past its poll
+    /// interval, so an idle Worker looks for Pending Jobs again.
+    /// </summary>
+    public static async Task<JobView> PollUntilFinished(AppFixture app, HttpClient client, Guid jobId)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (true)
+        {
+            var job = (await client.GetFromJsonAsync<JobView>($"/jobs/{jobId}"))!;
+            if (job.Status is "Completed" or "Failed")
+            {
+                return job;
+            }
+
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException($"Job {jobId} is still {job.Status}.");
+            }
+
+            app.Time.Advance(AppFixture.WorkerPollInterval);
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+        }
+    }
+
+    public sealed record JobView(
+        Guid Id,
+        Guid VideoId,
+        string Operation,
+        ParametersView Parameters,
+        string Status,
+        string? ErrorMessage,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? StartedAt,
+        DateTimeOffset? CompletedAt,
+        OutputView? Output);
+
+    public sealed record ParametersView(string Operation, double? TimestampSeconds);
+
+    public sealed record OutputView(string MediaType, long Size, string ContentType, MetadataView Metadata);
+
+    public sealed record MetadataView(string Container, int? Width, int? Height);
+
+    public sealed record DownloadLink(Uri Url, DateTimeOffset ExpiresAt);
+}

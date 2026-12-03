@@ -1,0 +1,25 @@
+using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
+using Azure.Storage.Sas;
+using Microsoft.Extensions.Options;
+
+namespace VideoProcessor.Core.Infrastructure.Storage;
+
+/// <summary>Outputs' files, written only by the Worker, and the read-only URLs Users download them through.</summary>
+public sealed class OutputStorage(BlobServiceClient blobService, IOptions<BlobStorageOptions> options)
+{
+    private BlobContainerClient Outputs => blobService.GetBlobContainerClient(options.Value.OutputsContainer);
+
+    public async Task EnsureContainerExistsAsync(CancellationToken cancellationToken) =>
+        await Outputs.CreateIfNotExistsAsync(cancellationToken: cancellationToken);
+
+    public async Task UploadAsync(string blobName, string path, string contentType, CancellationToken cancellationToken) =>
+        await Outputs.GetBlobClient(blobName).UploadAsync(
+            path,
+            new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = contentType } },
+            cancellationToken);
+
+    /// <summary>A URL that can only read the one Output blob, valid until <paramref name="expiresAt"/>.</summary>
+    public Uri GetReadUrl(string blobName, DateTimeOffset expiresAt) =>
+        Outputs.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Read, expiresAt);
+}

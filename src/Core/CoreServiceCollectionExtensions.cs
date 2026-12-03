@@ -24,6 +24,7 @@ public static class CoreServiceCollectionExtensions
         services.AddSingleton(sp => new BlobServiceClient(RequiredConnectionString(sp, "BlobStorage")));
         services.AddOptions<BlobStorageOptions>().BindConfiguration(BlobStorageOptions.SectionName);
         services.AddSingleton<VideoStorage>();
+        services.AddSingleton<OutputStorage>();
 
         services.AddOptions<FFmpegOptions>().BindConfiguration(FFmpegOptions.SectionName);
         services.AddSingleton<IVideoProcessor, FFmpegVideoProcessor>();
