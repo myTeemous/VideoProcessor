@@ -14,6 +14,9 @@ public sealed class BlobStorageOptions
 
     /// <summary>Where confirmed Videos' files live. No Upload slot URL can write here.</summary>
     public string VideosContainer { get; set; } = "videos";
+
+    /// <summary>Where the Worker stores Outputs.</summary>
+    public string OutputsContainer { get; set; } = "outputs";
 }
 
 /// <summary>
@@ -70,6 +73,10 @@ public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobSto
 
     public async Task DeleteUploadAsync(string blobName, CancellationToken cancellationToken) =>
         await Uploads.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+
+    /// <summary>Downloads the confirmed Video's file, never the upload, to a local path.</summary>
+    public async Task DownloadVideoAsync(string blobName, string path, CancellationToken cancellationToken) =>
+        await Videos.GetBlobClient(blobName).DownloadToAsync(path, cancellationToken);
 
     public async Task DeleteVideoAsync(string blobName, CancellationToken cancellationToken) =>
         await Videos.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);

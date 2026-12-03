@@ -1,15 +1,18 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using VideoProcessor.Core.Domain;
 using VideoProcessor.Core.Infrastructure.FFprobe;
+using VideoProcessor.Core.Operations;
 
 namespace VideoProcessor.Core.Infrastructure.FFmpeg;
 
 public sealed class FFmpegOptions
 {
     public const string SectionName = "FFmpeg";
+
+    /// <summary>The ffmpeg executable: a name found on PATH, or a full path.</summary>
+    public string FFmpegPath { get; set; } = "ffmpeg";
 
     /// <summary>The ffprobe executable: a name found on PATH, or a full path.</summary>
     public string FFprobePath { get; set; } = "ffprobe";
@@ -47,7 +50,7 @@ internal sealed class FFmpegVideoProcessor(IOptions<FFmpegOptions> options, ILog
         ProcessOutcome outcome;
         try
         {
-            outcome = await RunAsync(options.Value.FFprobePath, arguments, timeout.Token);
+            outcome = await ProcessRunner.RunAsync(options.Value.FFprobePath, arguments, timeout.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -81,6 +84,41 @@ internal sealed class FFmpegVideoProcessor(IOptions<FFmpegOptions> options, ILog
         }
     }
 
+    public async Task<Result<MediaMetadata>> RunOperationAsync(
+        OperationParameters parameters,
+        string inputPath,
+        string outputPath,
+        CancellationToken cancellationToken)
+    {
+        var arguments = FFmpegArguments.For(parameters, inputPath, outputPath);
+        var outcome = await ProcessRunner.RunAsync(options.Value.FFmpegPath, arguments, cancellationToken);
+
+        if (outcome.ExitCode != 0)
+        {
+            // The Worker's paths mean nothing to the User and say where it keeps its files.
+            var error = outcome.StandardError
+                .Replace(inputPath, "<input>", StringComparison.Ordinal)
+                .Replace(outputPath, "<output>", StringComparison.Ordinal)
+                .Trim();
+            logger.LogInformation("FFmpeg exited with {ExitCode}: {Error}", outcome.ExitCode, error);
+
+            return Error.Validation(
+                "ffmpeg.failed",
+                error.Length > 0 ? error : $"FFmpeg exited with code {outcome.ExitCode}.");
+        }
+
+        // FFmpeg can succeed without writing anything, for example when no frame exists at the requested timestamp.
+        if (!File.Exists(outputPath) || new FileInfo(outputPath).Length == 0)
+        {
+            return Error.Validation("ffmpeg.no_output", "FFmpeg produced no output.");
+        }
+
+        var probe = await ProbeAsync(outputPath, cancellationToken);
+        return probe.IsSuccess
+            ? probe
+            : Error.Validation("ffmpeg.unreadable_output", "FFmpeg produced an output that isn't readable media.");
+    }
+
     /// <summary>FFmpeg's text for AVERROR_INVALIDDATA, printed when no demuxer recognises the input.</summary>
     private const string InvalidDataMessage = "Invalid data found when processing input";
 
@@ -89,41 +127,4 @@ internal sealed class FFmpegVideoProcessor(IOptions<FFmpegOptions> options, ILog
     private static bool IsHttp(string input) =>
         input.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
         || input.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-
-    private static async Task<ProcessOutcome> RunAsync(
-        string fileName,
-        IEnumerable<string> arguments,
-        CancellationToken cancellationToken)
-    {
-        var startInfo = new ProcessStartInfo(fileName)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        using var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException($"Could not start '{fileName}'.");
-
-        var standardOutput = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var standardError = process.StandardError.ReadToEndAsync(cancellationToken);
-        try
-        {
-            await process.WaitForExitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw;
-        }
-
-        return new ProcessOutcome(process.ExitCode, await standardOutput, await standardError);
-    }
-
-    private sealed record ProcessOutcome(int ExitCode, string StandardOutput, string StandardError);
 }

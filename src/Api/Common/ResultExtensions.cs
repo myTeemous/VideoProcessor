@@ -8,8 +8,11 @@ public static class ResultExtensions
     public static IResult ToHttpResult<T>(this Result<T> result, Func<T, IResult> onSuccess) =>
         result.Match(onSuccess, ToProblem);
 
-    public static IResult ToProblem(this Error error) =>
-        TypedResults.Problem(
+    public static IResult ToProblem(this Error error) => error is { Type: ErrorType.Validation, Field: { } field }
+        ? TypedResults.ValidationProblem(
+            new Dictionary<string, string[]> { [field] = [error.Message] },
+            extensions: new Dictionary<string, object?> { ["code"] = error.Code })
+        : TypedResults.Problem(
             detail: error.Message,
             statusCode: error.Type switch
             {
