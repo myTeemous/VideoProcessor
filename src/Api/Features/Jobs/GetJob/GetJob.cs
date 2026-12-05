@@ -10,12 +10,9 @@ public sealed class GetJobHandler(AppDbContext db)
 {
     public async Task<Result<JobDto>> HandleAsync(string userId, Guid jobId, CancellationToken cancellationToken)
     {
-        // A Job belongs to the User who owns its Video.
-        var job = await db.Jobs
+        var job = await db.JobsOwnedBy(userId)
             .AsNoTracking()
-            .SingleOrDefaultAsync(
-                j => j.Id == jobId && db.Videos.Any(v => v.Id == j.VideoId && v.UserId == userId),
-                cancellationToken);
+            .SingleOrDefaultAsync(j => j.Id == jobId, cancellationToken);
 
         return job is null
             ? Error.NotFound("job.not_found", $"Job {jobId} was not found.")

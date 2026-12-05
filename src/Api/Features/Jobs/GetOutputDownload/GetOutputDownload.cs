@@ -21,11 +21,9 @@ public sealed class GetOutputDownloadHandler(
         Guid jobId,
         CancellationToken cancellationToken)
     {
-        var job = await db.Jobs
+        var job = await db.JobsOwnedBy(userId)
             .AsNoTracking()
-            .SingleOrDefaultAsync(
-                j => j.Id == jobId && db.Videos.Any(v => v.Id == j.VideoId && v.UserId == userId),
-                cancellationToken);
+            .SingleOrDefaultAsync(j => j.Id == jobId, cancellationToken);
 
         if (job is null)
         {

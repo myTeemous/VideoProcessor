@@ -44,10 +44,7 @@ public sealed class ListJobsHandler(AppDbContext db)
         ListJobsRequest request,
         CancellationToken cancellationToken)
     {
-        // A Job belongs to the User who owns its Video.
-        var jobs = db.Jobs
-            .AsNoTracking()
-            .Where(j => db.Videos.Any(v => v.Id == j.VideoId && v.UserId == userId));
+        var jobs = db.JobsOwnedBy(userId).AsNoTracking();
 
         if (request.VideoId is { } videoId)
         {
