@@ -61,3 +61,87 @@ public sealed class FFmpegArgumentsTests
         format.Should().Be(new OutputFormat(OutputMediaType.Image, "jpg", "image/jpeg"));
     }
 }
+
+public sealed class TrimArgumentsTests
+{
+    [Fact]
+    public void Trim_seeks_to_the_start_keeps_end_minus_start_and_reencodes_an_mp4_with_h264_and_aac()
+    {
+        var arguments = FFmpegArguments.For(
+            new TrimParameters(TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(4), Container.Mp4),
+            "/work/input",
+            "/work/output.mp4");
+
+        arguments.Should().Equal(
+            "-hide_banner", "-nostdin", "-v", "error",
+            "-protocol_whitelist", "file",
+            "-ss", "1.5",
+            "-i", "/work/input",
+            "-t", "2.5",
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+            "-c:a", "aac",
+            "-movflags", "+faststart",
+            "-y", "/work/output.mp4");
+    }
+
+    [Theory]
+    [InlineData(Container.Mov, "libx264", "aac")]
+    [InlineData(Container.Mkv, "libx264", "aac")]
+    [InlineData(Container.Avi, "libx264", "libmp3lame")]
+    [InlineData(Container.Webm, "libvpx-vp9", "libopus")]
+    public void Trim_reencodes_with_codecs_the_videos_container_can_hold(
+        Container container, string videoCodec, string audioCodec)
+    {
+        var arguments = FFmpegArguments.For(
+            new TrimParameters(TimeSpan.Zero, TimeSpan.FromSeconds(1), container), "in", "out");
+
+        arguments.SkipWhile(a => a != "-c:v").ElementAt(1).Should().Be(videoCodec);
+        arguments.SkipWhile(a => a != "-c:a").ElementAt(1).Should().Be(audioCodec);
+        arguments.Should().NotContain("-movflags", "only MP4 is laid out for progressive download");
+    }
+
+    [Fact]
+    public void Trim_to_webm_uses_constant_quality_vp9_at_a_practical_speed()
+    {
+        var arguments = FFmpegArguments.For(
+            new TrimParameters(TimeSpan.Zero, TimeSpan.FromSeconds(1), Container.Webm), "in", "out.webm");
+
+        arguments.Should().ContainInConsecutiveOrder("-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0");
+        arguments.Should().ContainInConsecutiveOrder("-deadline", "good", "-cpu-used", "4");
+    }
+
+    [Fact]
+    public void Trim_length_is_written_in_seconds_with_a_decimal_point_whatever_the_current_culture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        try
+        {
+            var arguments = FFmpegArguments.For(
+                new TrimParameters(TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(61_500), Container.Mp4),
+                "in",
+                "out.mp4");
+
+            arguments.Should().ContainInConsecutiveOrder("-ss", "0.25");
+            arguments.Should().ContainInConsecutiveOrder("-t", "61.25");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData(Container.Mp4, "mp4", "video/mp4")]
+    [InlineData(Container.Mov, "mov", "video/quicktime")]
+    [InlineData(Container.Webm, "webm", "video/webm")]
+    [InlineData(Container.Mkv, "mkv", "video/x-matroska")]
+    [InlineData(Container.Avi, "avi", "video/x-msvideo")]
+    public void Trim_output_is_a_video_in_the_videos_container(Container container, string extension, string contentType)
+    {
+        var format = OutputFormat.For(new TrimParameters(TimeSpan.Zero, TimeSpan.FromSeconds(1), container));
+
+        format.Should().Be(new OutputFormat(OutputMediaType.Video, extension, contentType));
+    }
+}

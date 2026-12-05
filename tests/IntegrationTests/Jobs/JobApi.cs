@@ -14,6 +14,13 @@ internal static class JobApi
         return (await response.Content.ReadFromJsonAsync<JobView>())!;
     }
 
+    public static async Task<JobView> SubmitTrim(HttpClient client, Guid videoId, double startSeconds, double endSeconds)
+    {
+        var response = await client.PostAsJsonAsync($"/videos/{videoId}/trim", new { startSeconds, endSeconds });
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        return (await response.Content.ReadFromJsonAsync<JobView>())!;
+    }
+
     /// <summary>
     /// Polls the Job until it is Completed or Failed. Each round advances the Worker's fake clock past its poll
     /// interval, so an idle Worker looks for Pending Jobs again.
@@ -51,11 +58,24 @@ internal static class JobApi
         DateTimeOffset? CompletedAt,
         OutputView? Output);
 
-    public sealed record ParametersView(string Operation, double? TimestampSeconds);
+    public sealed record ParametersView(
+        string Operation,
+        double? TimestampSeconds,
+        double? StartSeconds = null,
+        double? EndSeconds = null);
 
     public sealed record OutputView(string MediaType, long Size, string ContentType, MetadataView Metadata);
 
-    public sealed record MetadataView(string Container, int? Width, int? Height);
+    public sealed record MetadataView(
+        string Container,
+        int? Width,
+        int? Height,
+        double? DurationSeconds = null,
+        string? VideoCodec = null,
+        string? AudioCodec = null,
+        long? Bitrate = null,
+        double? FrameRate = null,
+        bool HasAudio = false);
 
     public sealed record DownloadLink(Uri Url, DateTimeOffset ExpiresAt);
 }

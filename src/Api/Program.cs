@@ -8,6 +8,7 @@ using VideoProcessor.Api.Features.Jobs.GetJob;
 using VideoProcessor.Api.Features.Jobs.GetOutputDownload;
 using VideoProcessor.Api.Features.Jobs.ListJobs;
 using VideoProcessor.Api.Features.Processing.ExtractThumbnail;
+using VideoProcessor.Api.Features.Processing.TrimVideo;
 using VideoProcessor.Api.Features.Videos;
 using VideoProcessor.Api.Features.Videos.ConfirmUpload;
 using VideoProcessor.Api.Features.Videos.CreateUploadSlot;
@@ -56,6 +57,7 @@ builder.Services.AddScoped<GetVideoHandler>();
 builder.Services.AddScoped<ListVideosHandler>();
 builder.Services.AddScoped<GetVideoDownloadHandler>();
 builder.Services.AddScoped<ExtractThumbnailHandler>();
+builder.Services.AddScoped<TrimVideoHandler>();
 builder.Services.AddScoped<GetJobHandler>();
 builder.Services.AddScoped<ListJobsHandler>();
 builder.Services.AddScoped<GetOutputDownloadHandler>();
@@ -107,6 +109,7 @@ GetVideoDownloadEndpoint.Map(videos);
 
 var processing = app.MapGroup("/videos").WithTags("Processing");
 ExtractThumbnailEndpoint.Map(processing);
+TrimVideoEndpoint.Map(processing);
 
 var jobs = app.MapGroup("/jobs").WithTags("Jobs");
 GetJobEndpoint.Map(jobs);

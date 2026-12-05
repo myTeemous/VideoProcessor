@@ -22,9 +22,46 @@ public static class FFmpegArguments
                 "-update", "1",
                 "-y", outputPath,
             ],
+            TrimParameters trim =>
+            [
+                // Seeking on the input while re-encoding is frame-accurate: FFmpeg decodes from the keyframe before
+                // the start and drops the frames before it.
+                .. Input(inputPath, seekTo: trim.Start),
+                "-t", Seconds(trim.End - trim.Start),
+                // The first video stream and, if there is one, the first audio stream: other streams (subtitles,
+                // data) may not fit the container.
+                "-map", "0:v:0", "-map", "0:a:0?",
+                .. Encoding(trim.Container),
+                "-y", outputPath,
+            ],
             _ => throw new ArgumentOutOfRangeException(
                 nameof(parameters), parameters.GetType().Name, "No FFmpeg mapping for this Operation."),
         };
+
+    /// <summary>The codecs FFmpeg re-encodes with, chosen so the container can hold them.</summary>
+    private static string[] Encoding(Container container) => container switch
+    {
+        Container.Mp4 =>
+        [
+            .. H264,
+            "-c:a", "aac",
+            // The index at the front, so players can start before the whole file has downloaded.
+            "-movflags", "+faststart",
+        ],
+        Container.Mov or Container.Mkv => [.. H264, "-c:a", "aac"],
+        Container.Avi => [.. H264, "-c:a", "libmp3lame"],
+        Container.Webm =>
+        [
+            // Constant quality: a CRF with no bitrate target.
+            "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0",
+            // libvpx's defaults are its slowest settings; these trade a little compression for far shorter Jobs.
+            "-deadline", "good", "-cpu-used", "4", "-row-mt", "1",
+            "-c:a", "libopus",
+        ],
+        _ => throw new ArgumentOutOfRangeException(nameof(container), container, "No encoding for this container."),
+    };
+
+    private static readonly string[] H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "23"];
 
     private static string[] Input(string inputPath, TimeSpan? seekTo = null) =>
     [
@@ -47,7 +84,18 @@ public sealed record OutputFormat(OutputMediaType MediaType, string Extension, s
     public static OutputFormat For(OperationParameters parameters) => parameters switch
     {
         ThumbnailParameters => new(OutputMediaType.Image, "jpg", "image/jpeg"),
+        TrimParameters trim => Video(trim.Container),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No output format for this Operation."),
+    };
+
+    private static OutputFormat Video(Container container) => container switch
+    {
+        Container.Mp4 => new(OutputMediaType.Video, "mp4", "video/mp4"),
+        Container.Mov => new(OutputMediaType.Video, "mov", "video/quicktime"),
+        Container.Webm => new(OutputMediaType.Video, "webm", "video/webm"),
+        Container.Mkv => new(OutputMediaType.Video, "mkv", "video/x-matroska"),
+        Container.Avi => new(OutputMediaType.Video, "avi", "video/x-msvideo"),
+        _ => throw new ArgumentOutOfRangeException(nameof(container), container, "No output format for this container."),
     };
 }
