@@ -63,6 +63,22 @@ public sealed class SubmitTrimTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Trim_of_a_ready_video_in_a_container_trim_cannot_write_returns_409()
+    {
+        // An operator can allow containers at upload that Trim has no encoding for.
+        var client = await app.CreateAuthenticatedClientAsync(new Dictionary<string, string?>
+        {
+            ["Uploads:AllowedContainers:0"] = "3gp",
+        });
+        var videoId = await UploadVideo(client, "disallowed-container.3gp");
+
+        var response = await client.PostAsJsonAsync(
+            $"/videos/{videoId}/trim", new { startSeconds = 0.0, endSeconds = 0.5 });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
     public async Task Trim_of_another_users_video_returns_404()
     {
         var owner = await app.CreateAuthenticatedClientAsync();

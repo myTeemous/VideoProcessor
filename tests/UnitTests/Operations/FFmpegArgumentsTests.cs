@@ -102,12 +102,13 @@ public sealed class TrimArgumentsTests
     }
 
     [Fact]
-    public void Trim_to_webm_uses_constant_quality_vp9()
+    public void Trim_to_webm_uses_constant_quality_vp9_at_a_practical_speed()
     {
         var arguments = FFmpegArguments.For(
             new TrimParameters(TimeSpan.Zero, TimeSpan.FromSeconds(1), Container.Webm), "in", "out.webm");
 
         arguments.Should().ContainInConsecutiveOrder("-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0");
+        arguments.Should().ContainInConsecutiveOrder("-deadline", "good", "-cpu-used", "4");
     }
 
     [Fact]

@@ -13,6 +13,10 @@ _Avoid_: Upload (as a noun), source file, media, asset
 **Video status**:
 Where a Video is in its lifecycle: **AwaitingUpload** (a slot was issued but no file has been confirmed), **Ready** (confirmed and validated, can be processed) or **Rejected** (confirmed but failed validation).
 
+**Container**:
+The file format that wraps a Video's streams, such as mp4, mov, webm, mkv or avi, as FFprobe detects it. Trim keeps the Video's container.
+_Avoid_: Format (alone), extension
+
 **Upload slot**:
 Permission, issued to a User, to upload one file for one Video directly to storage within a short time window.
 

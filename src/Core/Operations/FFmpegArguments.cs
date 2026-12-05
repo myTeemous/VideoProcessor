@@ -53,7 +53,9 @@ public static class FFmpegArguments
         Container.Webm =>
         [
             // Constant quality: a CRF with no bitrate target.
-            "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1",
+            "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0",
+            // libvpx's defaults are its slowest settings; these trade a little compression for far shorter Jobs.
+            "-deadline", "good", "-cpu-used", "4", "-row-mt", "1",
             "-c:a", "libopus",
         ],
         _ => throw new ArgumentOutOfRangeException(nameof(container), container, "No encoding for this container."),
