@@ -6,6 +6,7 @@ namespace VideoProcessor.Core.Domain;
 public enum Operation
 {
     ThumbnailExtraction,
+    Trim,
 }
 
 /// <summary>
@@ -14,6 +15,7 @@ public enum Operation
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$operation")]
 [JsonDerivedType(typeof(ThumbnailParameters), nameof(Operation.ThumbnailExtraction))]
+[JsonDerivedType(typeof(TrimParameters), nameof(Operation.Trim))]
 public abstract record OperationParameters
 {
     [JsonIgnore]
@@ -24,4 +26,13 @@ public abstract record OperationParameters
 public sealed record ThumbnailParameters(TimeSpan Timestamp) : OperationParameters
 {
     public override Operation Operation => Operation.ThumbnailExtraction;
+}
+
+/// <summary>
+/// Trim: the part of the Video from <paramref name="Start"/> to <paramref name="End"/>, cut frame-accurately by
+/// re-encoding and written in <paramref name="Container"/>, the Video's own container.
+/// </summary>
+public sealed record TrimParameters(TimeSpan Start, TimeSpan End, Container Container) : OperationParameters
+{
+    public override Operation Operation => Operation.Trim;
 }
