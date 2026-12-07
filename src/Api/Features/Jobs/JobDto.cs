@@ -37,12 +37,14 @@ public sealed record JobDto(
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "operation")]
 [JsonDerivedType(typeof(ThumbnailParametersDto), nameof(Operation.ThumbnailExtraction))]
 [JsonDerivedType(typeof(TrimParametersDto), nameof(Operation.Trim))]
+[JsonDerivedType(typeof(ConvertParametersDto), nameof(Operation.Convert))]
 public abstract record JobParametersDto
 {
     public static JobParametersDto From(OperationParameters parameters) => parameters switch
     {
         ThumbnailParameters thumbnail => new ThumbnailParametersDto(thumbnail.Timestamp.TotalSeconds),
         TrimParameters trim => new TrimParametersDto(trim.Start.TotalSeconds, trim.End.TotalSeconds),
+        ConvertParameters convert => new ConvertParametersDto(convert.Container.ToString().ToLowerInvariant()),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No DTO for this Operation's parameters."),
     };
@@ -52,6 +54,9 @@ public sealed record ThumbnailParametersDto(double TimestampSeconds) : JobParame
 
 /// <summary>Trim's parameters. The container isn't shown: it is always the Video's own.</summary>
 public sealed record TrimParametersDto(double StartSeconds, double EndSeconds) : JobParametersDto;
+
+/// <summary>Convert's parameters: the target container, named as the request names it (<c>mp4</c> or <c>webm</c>).</summary>
+public sealed record ConvertParametersDto(string Container) : JobParametersDto;
 
 /// <summary>The file a Completed Job produced. An image's metadata has only its container, width and height.</summary>
 public sealed record OutputDto(OutputMediaType MediaType, long Size, string ContentType, MediaMetadataDto Metadata)
