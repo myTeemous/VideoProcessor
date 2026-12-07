@@ -37,6 +37,7 @@ public sealed class SubmitConvertTests(AppFixture app)
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var problem = await response.Content.ReadFromJsonAsync<ValidationProblem>();
         problem!.Errors.Should().ContainKey("container");
+        problem.Errors["container"].Should().ContainSingle();
     }
 
     [Fact]

@@ -40,10 +40,10 @@ public sealed record TrimParameters(TimeSpan Start, TimeSpan End, Container Cont
 }
 
 /// <summary>
-/// Convert: the whole Video re-encoded into <paramref name="Target"/>, which is mp4 (H.264 and AAC) or webm (VP9 and
+/// Convert: the whole Video re-encoded into <paramref name="Container"/>, which is mp4 (H.264 and AAC) or webm (VP9 and
 /// Opus).
 /// </summary>
-public sealed record ConvertParameters(Container Target) : OperationParameters
+public sealed record ConvertParameters(Container Container) : OperationParameters
 {
     public override Operation Operation => Operation.Convert;
 }

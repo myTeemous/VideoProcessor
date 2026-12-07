@@ -44,7 +44,7 @@ public abstract record JobParametersDto
     {
         ThumbnailParameters thumbnail => new ThumbnailParametersDto(thumbnail.Timestamp.TotalSeconds),
         TrimParameters trim => new TrimParametersDto(trim.Start.TotalSeconds, trim.End.TotalSeconds),
-        ConvertParameters convert => new ConvertParametersDto(convert.Target.ToString().ToLowerInvariant()),
+        ConvertParameters convert => new ConvertParametersDto(convert.Container.ToString().ToLowerInvariant()),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No DTO for this Operation's parameters."),
     };

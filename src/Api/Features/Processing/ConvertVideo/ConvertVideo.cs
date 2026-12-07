@@ -15,8 +15,8 @@ internal sealed class ConvertVideoRequestValidator : AbstractValidator<ConvertVi
 {
     public ConvertVideoRequestValidator()
     {
+        // One rule, so a missing or empty container gets one message, not two.
         RuleFor(r => r.Container)
-            .NotEmpty()
             .Must(c => ConvertTargets.TryGet(c, out _))
             .WithMessage($"'Container' must be one of: {string.Join(", ", ConvertTargets.Names)}.");
     }
@@ -64,10 +64,16 @@ public sealed class ConvertVideoHandler(AppDbContext db, TimeProvider time)
             return Error.Conflict("video.not_ready", $"Video {videoId} is {video.Status}, not Ready.");
         }
 
-        // The validator has already accepted the name.
-        ConvertTargets.TryGet(request.Container, out var target);
+        // The endpoint's validator has already rejected other names; this guards any other caller.
+        if (!ConvertTargets.TryGet(request.Container, out var container))
+        {
+            return Error.Validation(
+                "job.container_unsupported",
+                $"'Container' must be one of: {string.Join(", ", ConvertTargets.Names)}.",
+                field: "container");
+        }
 
-        var job = Job.Submit(video.Id, new ConvertParameters(target), time.GetUtcNow());
+        var job = Job.Submit(video.Id, new ConvertParameters(container), time.GetUtcNow());
         db.Jobs.Add(job);
         await db.SaveChangesAsync(cancellationToken);
 

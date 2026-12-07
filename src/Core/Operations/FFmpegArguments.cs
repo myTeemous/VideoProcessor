@@ -36,7 +36,7 @@ public static class FFmpegArguments
             [
                 .. Input(inputPath),
                 .. FirstVideoAndAudio,
-                .. Encoding(convert.Target),
+                .. Encoding(convert.Container),
                 "-y", outputPath,
             ],
             _ => throw new ArgumentOutOfRangeException(
@@ -96,7 +96,7 @@ public sealed record OutputFormat(OutputMediaType MediaType, string Extension, s
     {
         ThumbnailParameters => new(OutputMediaType.Image, "jpg", "image/jpeg"),
         TrimParameters trim => Video(trim.Container),
-        ConvertParameters convert => Video(convert.Target),
+        ConvertParameters convert => Video(convert.Container),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No output format for this Operation."),
     };
