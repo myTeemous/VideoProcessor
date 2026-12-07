@@ -51,4 +51,19 @@ public sealed class ResizeJobTests(AppFixture app)
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public async Task Resize_of_a_rotated_video_keeps_its_upright_aspect_ratio()
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        // Stored as 854x480 with a 90° display rotation, as phones record portrait video: it plays as 480x854.
+        var videoId = await UploadVideo(client, "portrait-rotated.mp4");
+
+        var submitted = await SubmitResize(client, videoId, height: 720);
+        var job = await PollUntilFinished(app, client, submitted.Id);
+
+        job.Status.Should().Be("Completed", job.ErrorMessage);
+        job.Output!.Metadata.Height.Should().Be(720);
+        job.Output.Metadata.Width.Should().Be(404, "480 x 720 / 854 is 404.7, rounded to an even width");
+    }
 }

@@ -17,16 +17,20 @@ internal sealed class ResizeVideoRequestValidator : AbstractValidator<ResizeVide
     {
         // One rule, so a missing height gets one message, not two.
         RuleFor(r => r.Height)
-            .Must(h => h is { } height && ResizeVideoHandler.AllowedHeights.Contains(height))
-            .WithMessage($"'Height' must be one of: {string.Join(", ", ResizeVideoHandler.AllowedHeights)}.");
+            .Must(h => h is { } height && ResizeHeights.Allowed.Contains(height))
+            .WithMessage($"'Height' must be one of: {string.Join(", ", ResizeHeights.Allowed)}.");
     }
+}
+
+/// <summary>The heights, in pixels, a Video can be resized to.</summary>
+internal static class ResizeHeights
+{
+    public static readonly IReadOnlyList<int> Allowed = [2160, 1440, 1080, 720, 480, 360];
 }
 
 /// <summary>Creates a Pending Resize Job, which the Worker runs later.</summary>
 public sealed class ResizeVideoHandler(AppDbContext db, TimeProvider time)
 {
-    public static readonly IReadOnlyList<int> AllowedHeights = [2160, 1440, 1080, 720, 480, 360];
-
     public async Task<Result<JobDto>> HandleAsync(
         string userId,
         Guid videoId,
@@ -49,7 +53,7 @@ public sealed class ResizeVideoHandler(AppDbContext db, TimeProvider time)
         // A Ready Video always has metadata with a video stream. Its container comes from the upload allow-list,
         // which an operator can widen beyond the containers Resize knows how to write.
         var metadata = video.Metadata!;
-        if (!Containers.TryFromMetadata(metadata.Container, out var container))
+        if (!VideoContainer.TryFrom(metadata.Container, out var container))
         {
             return Error.Conflict(
                 "video.container_unsupported", $"Resize can't write the Video's container, {metadata.Container}.");
@@ -61,11 +65,11 @@ public sealed class ResizeVideoHandler(AppDbContext db, TimeProvider time)
         }
 
         // The endpoint's validator has already rejected other heights; this guards any other caller.
-        if (request.Height is not { } height || !AllowedHeights.Contains(height))
+        if (request.Height is not { } height || !ResizeHeights.Allowed.Contains(height))
         {
             return Error.Validation(
                 "job.height_unsupported",
-                $"'Height' must be one of: {string.Join(", ", AllowedHeights)}.",
+                $"'Height' must be one of: {string.Join(", ", ResizeHeights.Allowed)}.",
                 field: "height");
         }
 
