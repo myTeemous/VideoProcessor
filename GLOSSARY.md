@@ -14,7 +14,7 @@ _Avoid_: Upload (as a noun), source file, media, asset
 Where a Video is in its lifecycle: **AwaitingUpload** (a slot was issued but no file has been confirmed), **Ready** (confirmed and validated, can be processed) or **Rejected** (confirmed but failed validation).
 
 **Container**:
-The file format that wraps a Video's streams, such as mp4, mov, webm, mkv or avi, as FFprobe detects it. Trim keeps the Video's container; Convert writes mp4 or webm.
+The file format that wraps a Video's streams, such as mp4, mov, webm, mkv or avi, as FFprobe detects it. Trim and Resize keep the Video's container; Convert writes mp4 or webm.
 _Avoid_: Format (alone), extension
 
 **Upload slot**:

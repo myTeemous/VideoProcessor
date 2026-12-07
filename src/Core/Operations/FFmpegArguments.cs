@@ -39,6 +39,14 @@ public static class FFmpegArguments
                 .. Encoding(convert.Container),
                 "-y", outputPath,
             ],
+            ResizeParameters resize =>
+            [
+                .. Input(inputPath),
+                .. FirstVideoAndAudio,
+                "-vf", string.Create(CultureInfo.InvariantCulture, $"scale={resize.Width}:{resize.Height}"),
+                .. Encoding(resize.Container),
+                "-y", outputPath,
+            ],
             _ => throw new ArgumentOutOfRangeException(
                 nameof(parameters), parameters.GetType().Name, "No FFmpeg mapping for this Operation."),
         };
@@ -97,6 +105,7 @@ public sealed record OutputFormat(OutputMediaType MediaType, string Extension, s
         ThumbnailParameters => new(OutputMediaType.Image, "jpg", "image/jpeg"),
         TrimParameters trim => Video(trim.Container),
         ConvertParameters convert => Video(convert.Container),
+        ResizeParameters resize => Video(resize.Container),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No output format for this Operation."),
     };
