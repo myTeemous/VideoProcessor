@@ -28,10 +28,15 @@ public static class FFmpegArguments
                 // the start and drops the frames before it.
                 .. Input(inputPath, seekTo: trim.Start),
                 "-t", Seconds(trim.End - trim.Start),
-                // The first video stream and, if there is one, the first audio stream: other streams (subtitles,
-                // data) may not fit the container.
-                "-map", "0:v:0", "-map", "0:a:0?",
+                .. FirstVideoAndAudio,
                 .. Encoding(trim.Container),
+                "-y", outputPath,
+            ],
+            ConvertParameters convert =>
+            [
+                .. Input(inputPath),
+                .. FirstVideoAndAudio,
+                .. Encoding(convert.Target),
                 "-y", outputPath,
             ],
             _ => throw new ArgumentOutOfRangeException(
@@ -61,6 +66,12 @@ public static class FFmpegArguments
         _ => throw new ArgumentOutOfRangeException(nameof(container), container, "No encoding for this container."),
     };
 
+    /// <summary>
+    /// The first video stream and, if there is one, the first audio stream: other streams (subtitles, data) may not
+    /// fit the container.
+    /// </summary>
+    private static readonly string[] FirstVideoAndAudio = ["-map", "0:v:0", "-map", "0:a:0?"];
+
     private static readonly string[] H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "23"];
 
     private static string[] Input(string inputPath, TimeSpan? seekTo = null) =>
@@ -85,6 +96,7 @@ public sealed record OutputFormat(OutputMediaType MediaType, string Extension, s
     {
         ThumbnailParameters => new(OutputMediaType.Image, "jpg", "image/jpeg"),
         TrimParameters trim => Video(trim.Container),
+        ConvertParameters convert => Video(convert.Target),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No output format for this Operation."),
     };

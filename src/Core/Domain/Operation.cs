@@ -7,6 +7,7 @@ public enum Operation
 {
     ThumbnailExtraction,
     Trim,
+    Convert,
 }
 
 /// <summary>
@@ -16,6 +17,7 @@ public enum Operation
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$operation")]
 [JsonDerivedType(typeof(ThumbnailParameters), nameof(Operation.ThumbnailExtraction))]
 [JsonDerivedType(typeof(TrimParameters), nameof(Operation.Trim))]
+[JsonDerivedType(typeof(ConvertParameters), nameof(Operation.Convert))]
 public abstract record OperationParameters
 {
     [JsonIgnore]
@@ -35,4 +37,13 @@ public sealed record ThumbnailParameters(TimeSpan Timestamp) : OperationParamete
 public sealed record TrimParameters(TimeSpan Start, TimeSpan End, Container Container) : OperationParameters
 {
     public override Operation Operation => Operation.Trim;
+}
+
+/// <summary>
+/// Convert: the whole Video re-encoded into <paramref name="Target"/>, which is mp4 (H.264 and AAC) or webm (VP9 and
+/// Opus).
+/// </summary>
+public sealed record ConvertParameters(Container Target) : OperationParameters
+{
+    public override Operation Operation => Operation.Convert;
 }

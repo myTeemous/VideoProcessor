@@ -21,6 +21,13 @@ internal static class JobApi
         return (await response.Content.ReadFromJsonAsync<JobView>())!;
     }
 
+    public static async Task<JobView> SubmitConvert(HttpClient client, Guid videoId, string container)
+    {
+        var response = await client.PostAsJsonAsync($"/videos/{videoId}/convert", new { container });
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        return (await response.Content.ReadFromJsonAsync<JobView>())!;
+    }
+
     /// <summary>
     /// Polls the Job until it is Completed or Failed. Each round advances the Worker's fake clock past its poll
     /// interval, so an idle Worker looks for Pending Jobs again.
@@ -62,7 +69,8 @@ internal static class JobApi
         string Operation,
         double? TimestampSeconds,
         double? StartSeconds = null,
-        double? EndSeconds = null);
+        double? EndSeconds = null,
+        string? Container = null);
 
     public sealed record OutputView(string MediaType, long Size, string ContentType, MetadataView Metadata);
 

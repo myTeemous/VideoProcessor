@@ -145,3 +145,48 @@ public sealed class TrimArgumentsTests
         format.Should().Be(new OutputFormat(OutputMediaType.Video, extension, contentType));
     }
 }
+
+public sealed class ConvertArgumentsTests
+{
+    [Fact]
+    public void Convert_to_mp4_reencodes_the_whole_video_with_h264_and_aac_laid_out_for_progressive_download()
+    {
+        var arguments = FFmpegArguments.For(new ConvertParameters(Container.Mp4), "/work/input", "/work/output.mp4");
+
+        arguments.Should().Equal(
+            "-hide_banner", "-nostdin", "-v", "error",
+            "-protocol_whitelist", "file",
+            "-i", "/work/input",
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+            "-c:a", "aac",
+            "-movflags", "+faststart",
+            "-y", "/work/output.mp4");
+    }
+
+    [Fact]
+    public void Convert_to_webm_reencodes_the_whole_video_with_constant_quality_vp9_and_opus()
+    {
+        var arguments = FFmpegArguments.For(new ConvertParameters(Container.Webm), "/work/input", "/work/output.webm");
+
+        arguments.Should().Equal(
+            "-hide_banner", "-nostdin", "-v", "error",
+            "-protocol_whitelist", "file",
+            "-i", "/work/input",
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0",
+            "-deadline", "good", "-cpu-used", "4", "-row-mt", "1",
+            "-c:a", "libopus",
+            "-y", "/work/output.webm");
+    }
+
+    [Theory]
+    [InlineData(Container.Mp4, "mp4", "video/mp4")]
+    [InlineData(Container.Webm, "webm", "video/webm")]
+    public void Convert_output_is_a_video_in_the_target_container(Container target, string extension, string contentType)
+    {
+        var format = OutputFormat.For(new ConvertParameters(target));
+
+        format.Should().Be(new OutputFormat(OutputMediaType.Video, extension, contentType));
+    }
+}
