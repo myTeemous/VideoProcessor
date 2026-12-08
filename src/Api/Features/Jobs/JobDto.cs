@@ -67,7 +67,10 @@ public sealed record ConvertParametersDto(string Container) : JobParametersDto;
 /// </summary>
 public sealed record ResizeParametersDto(int Width, int Height) : JobParametersDto;
 
-/// <summary>Audio extraction has no parameters: the Output is always the first audio stream as a 192 kbps MP3.</summary>
+/// <summary>
+/// Audio extraction has no parameters: the Output is always the first audio stream as an MP3 at 192 kbps, or lower
+/// when the audio is sampled too slowly to carry it.
+/// </summary>
 public sealed record AudioExtractionParametersDto : JobParametersDto;
 
 /// <summary>The file a Completed Job produced. An image's metadata has only its container, width and height.</summary>

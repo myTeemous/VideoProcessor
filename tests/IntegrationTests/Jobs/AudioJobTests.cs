@@ -36,7 +36,8 @@ public sealed class AudioJobTests(AppFixture app)
         output.Metadata.Height.Should().BeNull();
         output.Metadata.FrameRate.Should().BeNull();
         output.Metadata.DurationSeconds.Should().BeApproximately(source.Duration!.Value.TotalSeconds, DurationTolerance);
-        output.Metadata.Bitrate.Should().BeInRange(180_000, 200_000, "the MP3 is encoded at 192 kbps");
+        // The container bitrate includes the ID3 tag and LAME header, a few percent on a two-second clip.
+        output.Metadata.Bitrate.Should().BeInRange(180_000, 210_000, "the MP3 is encoded at 192 kbps");
         app.JobWorkingDirectoryExists(job.Id).Should().BeFalse("the working directory is deleted after every Job");
 
         var download = (await client.GetFromJsonAsync<DownloadLink>($"/jobs/{job.Id}/output/download"))!;

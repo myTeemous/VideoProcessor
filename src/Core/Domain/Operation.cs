@@ -62,8 +62,9 @@ public sealed record ResizeParameters(int Width, int Height, Container Container
 }
 
 /// <summary>
-/// Audio extraction: the Video's first audio stream, without the picture, encoded as MP3 at 192 kbps. It takes no
-/// parameters; the record exists so the Job's stored JSON names its Operation.
+/// Audio extraction: the Video's first audio stream, without the picture, encoded as MP3 at 192 kbps (LAME lowers the
+/// bitrate for audio sampled too slowly to carry it). It takes no parameters; the record exists so the Job's stored
+/// JSON names its Operation.
 /// </summary>
 public sealed record AudioExtractionParameters : OperationParameters
 {

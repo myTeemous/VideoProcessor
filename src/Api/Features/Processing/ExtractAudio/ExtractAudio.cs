@@ -56,11 +56,12 @@ public static class ExtractAudioEndpoint
             .WithName("ExtractAudio")
             .WithSummary("Extract a video's audio")
             .WithDescription(
-                "Creates a Pending Job that writes the first audio stream of a Ready Video as an MP3 at 192 kbps. "
+                "Creates a Pending Job that writes the first audio stream of a Ready Video as an MP3 at 192 kbps (lower "
+                + "for audio sampled too slowly to carry it, such as 8 kHz voice recordings). "
                 + "Takes no request body. A Video without an audio stream is refused. Poll the Job until it is "
                 + "Completed, then download its Output.")
             .Produces<JobDto>(StatusCodes.Status202Accepted)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 }
