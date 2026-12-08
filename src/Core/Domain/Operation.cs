@@ -9,6 +9,7 @@ public enum Operation
     Trim,
     Convert,
     Resize,
+    AudioExtraction,
 }
 
 /// <summary>
@@ -20,6 +21,7 @@ public enum Operation
 [JsonDerivedType(typeof(TrimParameters), nameof(Operation.Trim))]
 [JsonDerivedType(typeof(ConvertParameters), nameof(Operation.Convert))]
 [JsonDerivedType(typeof(ResizeParameters), nameof(Operation.Resize))]
+[JsonDerivedType(typeof(AudioExtractionParameters), nameof(Operation.AudioExtraction))]
 public abstract record OperationParameters
 {
     [JsonIgnore]
@@ -57,4 +59,13 @@ public sealed record ConvertParameters(Container Container) : OperationParameter
 public sealed record ResizeParameters(int Width, int Height, Container Container) : OperationParameters
 {
     public override Operation Operation => Operation.Resize;
+}
+
+/// <summary>
+/// Audio extraction: the Video's first audio stream, without the picture, encoded as MP3 at 192 kbps. It takes no
+/// parameters; the record exists so the Job's stored JSON names its Operation.
+/// </summary>
+public sealed record AudioExtractionParameters : OperationParameters
+{
+    public override Operation Operation => Operation.AudioExtraction;
 }

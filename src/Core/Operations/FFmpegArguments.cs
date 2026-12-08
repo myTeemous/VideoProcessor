@@ -47,6 +47,15 @@ public static class FFmpegArguments
                 .. Encoding(resize.Container),
                 "-y", outputPath,
             ],
+            AudioExtractionParameters =>
+            [
+                .. Input(inputPath),
+                // The first audio stream, required: without one FFmpeg fails rather than writing an empty file.
+                "-map", "0:a:0",
+                "-vn",
+                "-c:a", "libmp3lame", "-b:a", "192k",
+                "-y", outputPath,
+            ],
             _ => throw new ArgumentOutOfRangeException(
                 nameof(parameters), parameters.GetType().Name, "No FFmpeg mapping for this Operation."),
         };
@@ -106,6 +115,7 @@ public sealed record OutputFormat(OutputMediaType MediaType, string Extension, s
         TrimParameters trim => Video(trim.Container),
         ConvertParameters convert => Video(convert.Container),
         ResizeParameters resize => Video(resize.Container),
+        AudioExtractionParameters => new(OutputMediaType.Audio, "mp3", "audio/mpeg"),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No output format for this Operation."),
     };
