@@ -249,3 +249,29 @@ public sealed class ResizeArgumentsTests
         format.Should().Be(new OutputFormat(OutputMediaType.Video, extension, contentType));
     }
 }
+
+public sealed class AudioExtractionArgumentsTests
+{
+    [Fact]
+    public void Audio_extraction_drops_the_picture_and_encodes_the_first_audio_stream_as_192_kbps_mp3()
+    {
+        var arguments = FFmpegArguments.For(new AudioExtractionParameters(), "/work/input", "/work/output.mp3");
+
+        arguments.Should().Equal(
+            "-hide_banner", "-nostdin", "-v", "error",
+            "-protocol_whitelist", "file",
+            "-i", "/work/input",
+            "-map", "0:a:0",
+            "-vn",
+            "-c:a", "libmp3lame", "-b:a", "192k",
+            "-y", "/work/output.mp3");
+    }
+
+    [Fact]
+    public void Audio_extraction_output_is_mp3_audio()
+    {
+        var format = OutputFormat.For(new AudioExtractionParameters());
+
+        format.Should().Be(new OutputFormat(OutputMediaType.Audio, "mp3", "audio/mpeg"));
+    }
+}

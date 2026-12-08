@@ -39,6 +39,7 @@ public sealed record JobDto(
 [JsonDerivedType(typeof(TrimParametersDto), nameof(Operation.Trim))]
 [JsonDerivedType(typeof(ConvertParametersDto), nameof(Operation.Convert))]
 [JsonDerivedType(typeof(ResizeParametersDto), nameof(Operation.Resize))]
+[JsonDerivedType(typeof(AudioExtractionParametersDto), nameof(Operation.AudioExtraction))]
 public abstract record JobParametersDto
 {
     public static JobParametersDto From(OperationParameters parameters) => parameters switch
@@ -47,6 +48,7 @@ public abstract record JobParametersDto
         TrimParameters trim => new TrimParametersDto(trim.Start.TotalSeconds, trim.End.TotalSeconds),
         ConvertParameters convert => new ConvertParametersDto(convert.Container.ToString().ToLowerInvariant()),
         ResizeParameters resize => new ResizeParametersDto(resize.Width, resize.Height),
+        AudioExtractionParameters => new AudioExtractionParametersDto(),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No DTO for this Operation's parameters."),
     };
@@ -64,6 +66,12 @@ public sealed record ConvertParametersDto(string Container) : JobParametersDto;
 /// Resize's parameters: the Output's width and height. The container isn't shown: it is always the Video's own.
 /// </summary>
 public sealed record ResizeParametersDto(int Width, int Height) : JobParametersDto;
+
+/// <summary>
+/// Audio extraction has no parameters: the Output is always the first audio stream as an MP3 at 192 kbps, or lower
+/// when the audio is sampled too slowly to carry it.
+/// </summary>
+public sealed record AudioExtractionParametersDto : JobParametersDto;
 
 /// <summary>The file a Completed Job produced. An image's metadata has only its container, width and height.</summary>
 public sealed record OutputDto(OutputMediaType MediaType, long Size, string ContentType, MediaMetadataDto Metadata)
