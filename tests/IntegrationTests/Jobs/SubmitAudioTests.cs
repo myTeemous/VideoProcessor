@@ -36,8 +36,9 @@ public sealed class SubmitAudioTests(AppFixture app)
         var response = await client.PostAsync($"/videos/{videoId}/audio", content: null);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var problem = (await response.Content.ReadFromJsonAsync<Problem>())!;
+        var problem = (await response.Content.ReadFromJsonAsync<ValidationProblem>())!;
         problem.Code.Should().Be("video.no_audio");
+        problem.Errors.Should().ContainKey("video", "the same shape as every other 400, though the request has no fields");
         var jobs = (await client.GetFromJsonAsync<JobPage>($"/jobs?videoId={videoId}"))!;
         jobs.Items.Should().BeEmpty("a refused request creates no Job");
     }
@@ -76,7 +77,7 @@ public sealed class SubmitAudioTests(AppFixture app)
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    private sealed record Problem(string Code);
+    private sealed record ValidationProblem(string Code, Dictionary<string, string[]> Errors);
 
     private sealed record JobPage(IReadOnlyList<JobView> Items);
 }

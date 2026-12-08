@@ -25,10 +25,12 @@ public sealed class ExtractAudioHandler(AppDbContext db, TimeProvider time)
             return Error.Conflict("video.not_ready", $"Video {videoId} is {video.Status}, not Ready.");
         }
 
-        // A Ready Video always has metadata. The request has no fields, so this error names none.
+        // A Ready Video always has metadata. The request has no fields, so the error is keyed by the Video itself:
+        // clients still get the ValidationProblem shape every other 400 has (ADR-0006).
         if (!video.Metadata!.HasAudio)
         {
-            return Error.Validation("video.no_audio", $"Video {videoId} has no audio stream to extract.");
+            return Error.Validation(
+                "video.no_audio", $"Video {videoId} has no audio stream to extract.", field: "video");
         }
 
         var job = Job.Submit(video.Id, new AudioExtractionParameters(), time.GetUtcNow());
