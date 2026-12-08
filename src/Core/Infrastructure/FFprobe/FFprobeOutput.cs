@@ -28,11 +28,15 @@ internal sealed record FFprobeOutput(
         var video = streams.FirstOrDefault(s => s.CodecType == "video" && s.Disposition?.AttachedPic != 1);
         var audio = streams.FirstOrDefault(s => s.CodecType == "audio");
 
+        // Width and height as the video plays, which is how FFmpeg writes it: FFmpeg turns rotated frames (portrait
+        // video from a phone, typically) upright, so a quarter turn swaps the stored dimensions.
+        var quarterTurn = video?.SideData?.Any(d => d.Rotation is { } r && Math.Abs(Math.Round(r)) % 180 == 90) == true;
+
         return new MediaMetadata(
             Container: NormaliseContainer(formatName, streams),
             Duration: ParseDouble(Format.Duration) is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
-            Width: video?.Width,
-            Height: video?.Height,
+            Width: quarterTurn ? video?.Height : video?.Width,
+            Height: quarterTurn ? video?.Width : video?.Height,
             VideoCodec: video?.CodecName,
             AudioCodec: audio?.CodecName,
             Bitrate: long.TryParse(Format.BitRate, CultureInfo.InvariantCulture, out var bitrate) ? bitrate : null,
@@ -93,7 +97,11 @@ internal sealed record FFprobeStream(
     [property: JsonPropertyName("height")] int? Height,
     [property: JsonPropertyName("avg_frame_rate")] string? AverageFrameRate,
     [property: JsonPropertyName("r_frame_rate")] string? RealFrameRate,
-    [property: JsonPropertyName("disposition")] FFprobeDisposition? Disposition);
+    [property: JsonPropertyName("disposition")] FFprobeDisposition? Disposition,
+    [property: JsonPropertyName("side_data_list")] IReadOnlyList<FFprobeSideData>? SideData = null);
+
+/// <summary>One piece of a stream's side data; a display matrix carries the rotation in degrees.</summary>
+internal sealed record FFprobeSideData([property: JsonPropertyName("rotation")] double? Rotation);
 
 internal sealed record FFprobeDisposition([property: JsonPropertyName("attached_pic")] int AttachedPic);
 

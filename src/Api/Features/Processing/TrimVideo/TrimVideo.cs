@@ -46,10 +46,7 @@ public sealed class TrimVideoHandler(AppDbContext db, TimeProvider time)
         // A Ready Video always has metadata. Its container comes from the upload allow-list, which an operator can
         // widen beyond the containers Trim knows how to write.
         var metadata = video.Metadata!;
-        var containers = Enum.GetValues<Container>()
-            .Where(c => string.Equals(c.ToString(), metadata.Container, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        if (containers is not [var container])
+        if (!VideoContainer.TryFrom(metadata.Container, out var container))
         {
             return Error.Conflict(
                 "video.container_unsupported", $"Trim can't write the Video's container, {metadata.Container}.");

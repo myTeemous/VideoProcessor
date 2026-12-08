@@ -190,3 +190,62 @@ public sealed class ConvertArgumentsTests
         format.Should().Be(new OutputFormat(OutputMediaType.Video, extension, contentType));
     }
 }
+
+public sealed class ResizeArgumentsTests
+{
+    [Fact]
+    public void Resize_scales_the_whole_video_to_the_width_and_height_and_reencodes_in_the_videos_container()
+    {
+        var arguments = FFmpegArguments.For(
+            new ResizeParameters(Width: 640, Height: 360, Container.Mp4), "/work/input", "/work/output.mp4");
+
+        arguments.Should().Equal(
+            "-hide_banner", "-nostdin", "-v", "error",
+            "-protocol_whitelist", "file",
+            "-i", "/work/input",
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-vf", "scale=640:360",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+            "-c:a", "aac",
+            "-movflags", "+faststart",
+            "-y", "/work/output.mp4");
+    }
+
+    [Fact]
+    public void Resize_of_a_webm_reencodes_with_vp9_and_opus()
+    {
+        var arguments = FFmpegArguments.For(new ResizeParameters(854, 480, Container.Webm), "in", "out.webm");
+
+        arguments.Should().ContainInConsecutiveOrder("-vf", "scale=854:480");
+        arguments.Should().ContainInConsecutiveOrder("-c:v", "libvpx-vp9");
+        arguments.Should().ContainInConsecutiveOrder("-c:a", "libopus");
+    }
+
+    [Fact]
+    public void Resize_dimensions_are_written_without_grouping_separators_whatever_the_current_culture()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        try
+        {
+            var arguments = FFmpegArguments.For(new ResizeParameters(3840, 2160, Container.Mp4), "in", "out.mp4");
+
+            arguments.Should().ContainInConsecutiveOrder("-vf", "scale=3840:2160");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData(Container.Mp4, "mp4", "video/mp4")]
+    [InlineData(Container.Webm, "webm", "video/webm")]
+    [InlineData(Container.Mov, "mov", "video/quicktime")]
+    public void Resize_output_is_a_video_in_the_videos_container(Container container, string extension, string contentType)
+    {
+        var format = OutputFormat.For(new ResizeParameters(640, 360, container));
+
+        format.Should().Be(new OutputFormat(OutputMediaType.Video, extension, contentType));
+    }
+}

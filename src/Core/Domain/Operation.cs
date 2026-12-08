@@ -8,6 +8,7 @@ public enum Operation
     ThumbnailExtraction,
     Trim,
     Convert,
+    Resize,
 }
 
 /// <summary>
@@ -18,6 +19,7 @@ public enum Operation
 [JsonDerivedType(typeof(ThumbnailParameters), nameof(Operation.ThumbnailExtraction))]
 [JsonDerivedType(typeof(TrimParameters), nameof(Operation.Trim))]
 [JsonDerivedType(typeof(ConvertParameters), nameof(Operation.Convert))]
+[JsonDerivedType(typeof(ResizeParameters), nameof(Operation.Resize))]
 public abstract record OperationParameters
 {
     [JsonIgnore]
@@ -46,4 +48,13 @@ public sealed record TrimParameters(TimeSpan Start, TimeSpan End, Container Cont
 public sealed record ConvertParameters(Container Container) : OperationParameters
 {
     public override Operation Operation => Operation.Convert;
+}
+
+/// <summary>
+/// Resize: the whole Video scaled to <paramref name="Width"/> by <paramref name="Height"/>, which keep its aspect ratio,
+/// and re-encoded in <paramref name="Container"/>, the Video's own container.
+/// </summary>
+public sealed record ResizeParameters(int Width, int Height, Container Container) : OperationParameters
+{
+    public override Operation Operation => Operation.Resize;
 }

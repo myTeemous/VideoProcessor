@@ -102,6 +102,20 @@ public sealed class UploadVideoTests(AppFixture app)
         video.Metadata.HasAudio.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Confirming_a_rotated_video_reports_its_upright_width_and_height()
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        // Stored as 854x480 with a 90° display rotation, as phones record portrait video: it plays as 480x854.
+        var slot = await CreateSlotAndUpload(client, "portrait-rotated.mp4");
+
+        var video = await Confirm(client, slot);
+
+        video.Status.Should().Be("Ready");
+        video.Metadata!.Width.Should().Be(480);
+        video.Metadata.Height.Should().Be(854);
+    }
+
     [Theory]
     // A text file with a video extension.
     [InlineData("not-a-video.mp4", "holiday.mp4", "NotAVideo")]
