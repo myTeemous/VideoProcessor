@@ -77,8 +77,8 @@ public sealed record ResizeParametersDto(int Width, int Height) : JobParametersD
 public sealed record AudioExtractionParametersDto : JobParametersDto;
 
 /// <summary>
-/// Compress's parameters: the CRF and the x264 preset, named as the request names it (<c>ultrafast</c> to
-/// <c>veryslow</c>). The Output is always an MP4.
+/// Compress's parameters: the CRF and the x264 preset, as its lowercase x264 name (<c>ultrafast</c> to
+/// <c>veryslow</c>) whatever case the request used. The Output is always an MP4.
 /// </summary>
 public sealed record CompressParametersDto(int Crf, string Preset) : JobParametersDto;
 

@@ -60,6 +60,10 @@ public static class FFmpegArguments
             [
                 .. Input(inputPath),
                 .. FirstVideoAndAudio,
+                // x264 refuses odd dimensions in 4:2:0, and browsers won't play 4:4:4 or 10-bit H.264: round the
+                // size down to even (at most one pixel) and always write 8-bit 4:2:0.
+                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                "-pix_fmt", "yuv420p",
                 .. Mp4(H264(compress.Crf, compress.Preset)),
                 "-y", outputPath,
             ],

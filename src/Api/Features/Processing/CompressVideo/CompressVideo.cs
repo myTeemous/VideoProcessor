@@ -116,8 +116,9 @@ public static class CompressVideoEndpoint
             .WithDescription(
                 "Creates a Pending Job that re-encodes a whole Ready Video as an MP4 (H.264 video, AAC audio) at the "
                 + "chosen CRF (18 to 35; lower keeps more quality in a larger file) and x264 preset (ultrafast to "
-                + "veryslow; slower makes a smaller file at the same quality). Poll the Job until it is Completed, "
-                + "then download its Output.")
+                + "veryslow; slower makes a smaller file at the same quality). Odd widths and heights are rounded "
+                + "down to even. A low CRF on an already small Video can make an Output larger than the Video. Poll "
+                + "the Job until it is Completed, then download its Output.")
             .WithValidation<CompressVideoRequest>()
             .Produces<JobDto>(StatusCodes.Status202Accepted)
             .ProducesProblem(StatusCodes.Status404NotFound)

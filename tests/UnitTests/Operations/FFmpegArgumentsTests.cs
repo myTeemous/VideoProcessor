@@ -279,7 +279,7 @@ public sealed class AudioExtractionArgumentsTests
 public sealed class CompressArgumentsTests
 {
     [Fact]
-    public void Compress_reencodes_the_whole_video_as_an_mp4_with_h264_at_the_crf_and_preset_and_aac()
+    public void Compress_reencodes_the_whole_video_as_a_playable_mp4_with_h264_at_the_crf_and_preset_and_aac()
     {
         var arguments = FFmpegArguments.For(
             new CompressParameters(Crf: 28, EncodingPreset.Slow), "/work/input", "/work/output.mp4");
@@ -289,6 +289,8 @@ public sealed class CompressArgumentsTests
             "-protocol_whitelist", "file",
             "-i", "/work/input",
             "-map", "0:v:0", "-map", "0:a:0?",
+            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+            "-pix_fmt", "yuv420p",
             "-c:v", "libx264", "-preset", "slow", "-crf", "28",
             "-c:a", "aac",
             "-movflags", "+faststart",
