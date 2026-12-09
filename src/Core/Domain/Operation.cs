@@ -10,6 +10,7 @@ public enum Operation
     Convert,
     Resize,
     AudioExtraction,
+    Compress,
 }
 
 /// <summary>
@@ -22,6 +23,7 @@ public enum Operation
 [JsonDerivedType(typeof(ConvertParameters), nameof(Operation.Convert))]
 [JsonDerivedType(typeof(ResizeParameters), nameof(Operation.Resize))]
 [JsonDerivedType(typeof(AudioExtractionParameters), nameof(Operation.AudioExtraction))]
+[JsonDerivedType(typeof(CompressParameters), nameof(Operation.Compress))]
 public abstract record OperationParameters
 {
     [JsonIgnore]
@@ -69,4 +71,13 @@ public sealed record ResizeParameters(int Width, int Height, Container Container
 public sealed record AudioExtractionParameters : OperationParameters
 {
     public override Operation Operation => Operation.AudioExtraction;
+}
+
+/// <summary>
+/// Compress: the whole Video re-encoded as an MP4 with H.264 at constant quality <paramref name="Crf"/> (lower is better
+/// quality and a larger file) using x264's <paramref name="Preset"/>, and AAC audio.
+/// </summary>
+public sealed record CompressParameters(int Crf, EncodingPreset Preset) : OperationParameters
+{
+    public override Operation Operation => Operation.Compress;
 }
