@@ -56,6 +56,17 @@ public static class FFmpegArguments
                 "-c:a", "libmp3lame", "-b:a", "192k",
                 "-y", outputPath,
             ],
+            CompressParameters compress =>
+            [
+                .. Input(inputPath),
+                .. FirstVideoAndAudio,
+                // x264 refuses odd dimensions in 4:2:0, and browsers won't play 4:4:4 or 10-bit H.264: round the
+                // size down to even (at most one pixel) and always write 8-bit 4:2:0.
+                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                "-pix_fmt", "yuv420p",
+                .. Mp4(H264(compress.Crf, compress.Preset)),
+                "-y", outputPath,
+            ],
             _ => throw new ArgumentOutOfRangeException(
                 nameof(parameters), parameters.GetType().Name, "No FFmpeg mapping for this Operation."),
         };
@@ -63,15 +74,9 @@ public static class FFmpegArguments
     /// <summary>The codecs FFmpeg re-encodes with, chosen so the container can hold them.</summary>
     private static string[] Encoding(Container container) => container switch
     {
-        Container.Mp4 =>
-        [
-            .. H264,
-            "-c:a", "aac",
-            // The index at the front, so players can start before the whole file has downloaded.
-            "-movflags", "+faststart",
-        ],
-        Container.Mov or Container.Mkv => [.. H264, "-c:a", "aac"],
-        Container.Avi => [.. H264, "-c:a", "libmp3lame"],
+        Container.Mp4 => Mp4(DefaultH264),
+        Container.Mov or Container.Mkv => [.. DefaultH264, "-c:a", "aac"],
+        Container.Avi => [.. DefaultH264, "-c:a", "libmp3lame"],
         Container.Webm =>
         [
             // Constant quality: a CRF with no bitrate target.
@@ -83,13 +88,44 @@ public static class FFmpegArguments
         _ => throw new ArgumentOutOfRangeException(nameof(container), container, "No encoding for this container."),
     };
 
+    /// <summary>An MP4 with the given H.264 video encoding and AAC audio.</summary>
+    private static string[] Mp4(string[] h264) =>
+    [
+        .. h264,
+        "-c:a", "aac",
+        // The index at the front, so players can start before the whole file has downloaded.
+        "-movflags", "+faststart",
+    ];
+
     /// <summary>
     /// The first video stream and, if there is one, the first audio stream: other streams (subtitles, data) may not
     /// fit the container.
     /// </summary>
     private static readonly string[] FirstVideoAndAudio = ["-map", "0:v:0", "-map", "0:a:0?"];
 
-    private static readonly string[] H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "23"];
+    /// <summary>x264's own defaults, which every Operation but Compress encodes with.</summary>
+    private static readonly string[] DefaultH264 = H264(crf: 23, EncodingPreset.Medium);
+
+    private static string[] H264(int crf, EncodingPreset preset) =>
+    [
+        "-c:v", "libx264",
+        "-preset", PresetName(preset),
+        "-crf", crf.ToString(CultureInfo.InvariantCulture),
+    ];
+
+    private static string PresetName(EncodingPreset preset) => preset switch
+    {
+        EncodingPreset.Ultrafast => "ultrafast",
+        EncodingPreset.Superfast => "superfast",
+        EncodingPreset.Veryfast => "veryfast",
+        EncodingPreset.Faster => "faster",
+        EncodingPreset.Fast => "fast",
+        EncodingPreset.Medium => "medium",
+        EncodingPreset.Slow => "slow",
+        EncodingPreset.Slower => "slower",
+        EncodingPreset.Veryslow => "veryslow",
+        _ => throw new ArgumentOutOfRangeException(nameof(preset), preset, "Not an x264 preset."),
+    };
 
     private static string[] Input(string inputPath, TimeSpan? seekTo = null) =>
     [
@@ -116,6 +152,7 @@ public sealed record OutputFormat(OutputMediaType MediaType, string Extension, s
         ConvertParameters convert => Video(convert.Container),
         ResizeParameters resize => Video(resize.Container),
         AudioExtractionParameters => new(OutputMediaType.Audio, "mp3", "audio/mpeg"),
+        CompressParameters => Video(Container.Mp4),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No output format for this Operation."),
     };

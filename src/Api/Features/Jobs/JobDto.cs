@@ -40,6 +40,7 @@ public sealed record JobDto(
 [JsonDerivedType(typeof(ConvertParametersDto), nameof(Operation.Convert))]
 [JsonDerivedType(typeof(ResizeParametersDto), nameof(Operation.Resize))]
 [JsonDerivedType(typeof(AudioExtractionParametersDto), nameof(Operation.AudioExtraction))]
+[JsonDerivedType(typeof(CompressParametersDto), nameof(Operation.Compress))]
 public abstract record JobParametersDto
 {
     public static JobParametersDto From(OperationParameters parameters) => parameters switch
@@ -49,6 +50,8 @@ public abstract record JobParametersDto
         ConvertParameters convert => new ConvertParametersDto(convert.Container.ToString().ToLowerInvariant()),
         ResizeParameters resize => new ResizeParametersDto(resize.Width, resize.Height),
         AudioExtractionParameters => new AudioExtractionParametersDto(),
+        CompressParameters compress =>
+            new CompressParametersDto(compress.Crf, compress.Preset.ToString().ToLowerInvariant()),
         _ => throw new ArgumentOutOfRangeException(
             nameof(parameters), parameters.GetType().Name, "No DTO for this Operation's parameters."),
     };
@@ -72,6 +75,12 @@ public sealed record ResizeParametersDto(int Width, int Height) : JobParametersD
 /// when the audio is sampled too slowly to carry it.
 /// </summary>
 public sealed record AudioExtractionParametersDto : JobParametersDto;
+
+/// <summary>
+/// Compress's parameters: the CRF and the x264 preset, as its lowercase x264 name (<c>ultrafast</c> to
+/// <c>veryslow</c>) whatever case the request used. The Output is always an MP4.
+/// </summary>
+public sealed record CompressParametersDto(int Crf, string Preset) : JobParametersDto;
 
 /// <summary>The file a Completed Job produced. An image's metadata has only its container, width and height.</summary>
 public sealed record OutputDto(OutputMediaType MediaType, long Size, string ContentType, MediaMetadataDto Metadata)

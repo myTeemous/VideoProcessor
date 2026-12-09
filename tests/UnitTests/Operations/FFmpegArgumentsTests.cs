@@ -275,3 +275,60 @@ public sealed class AudioExtractionArgumentsTests
         format.Should().Be(new OutputFormat(OutputMediaType.Audio, "mp3", "audio/mpeg"));
     }
 }
+
+public sealed class CompressArgumentsTests
+{
+    [Fact]
+    public void Compress_reencodes_the_whole_video_as_a_playable_mp4_with_h264_at_the_crf_and_preset_and_aac()
+    {
+        var arguments = FFmpegArguments.For(
+            new CompressParameters(Crf: 28, EncodingPreset.Slow), "/work/input", "/work/output.mp4");
+
+        arguments.Should().Equal(
+            "-hide_banner", "-nostdin", "-v", "error",
+            "-protocol_whitelist", "file",
+            "-i", "/work/input",
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+            "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "slow", "-crf", "28",
+            "-c:a", "aac",
+            "-movflags", "+faststart",
+            "-y", "/work/output.mp4");
+    }
+
+    [Theory]
+    [InlineData(EncodingPreset.Ultrafast, "ultrafast")]
+    [InlineData(EncodingPreset.Superfast, "superfast")]
+    [InlineData(EncodingPreset.Veryfast, "veryfast")]
+    [InlineData(EncodingPreset.Faster, "faster")]
+    [InlineData(EncodingPreset.Fast, "fast")]
+    [InlineData(EncodingPreset.Medium, "medium")]
+    [InlineData(EncodingPreset.Slow, "slow")]
+    [InlineData(EncodingPreset.Slower, "slower")]
+    [InlineData(EncodingPreset.Veryslow, "veryslow")]
+    public void Compress_preset_is_written_as_its_x264_name(EncodingPreset preset, string expected)
+    {
+        var arguments = FFmpegArguments.For(new CompressParameters(23, preset), "in", "out.mp4");
+
+        arguments.Should().ContainInConsecutiveOrder("-preset", expected);
+    }
+
+    [Theory]
+    [InlineData(18, "18")]
+    [InlineData(35, "35")]
+    public void Compress_crf_is_written_as_a_plain_integer(int crf, string expected)
+    {
+        var arguments = FFmpegArguments.For(new CompressParameters(crf, EncodingPreset.Medium), "in", "out.mp4");
+
+        arguments.Should().ContainInConsecutiveOrder("-crf", expected);
+    }
+
+    [Fact]
+    public void Compress_output_is_an_mp4_video()
+    {
+        var format = OutputFormat.For(new CompressParameters(23, EncodingPreset.Medium));
+
+        format.Should().Be(new OutputFormat(OutputMediaType.Video, "mp4", "video/mp4"));
+    }
+}
