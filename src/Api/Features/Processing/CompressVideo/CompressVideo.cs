@@ -41,9 +41,9 @@ internal static class CompressSettings
 
     public static readonly string CrfMessage = $"'Crf' must be between {MinCrf} and {MaxCrf}.";
 
-    // Named explicitly, not parsed with Enum.TryParse, which would also accept "5".
+    // Keyed by each preset's x264 name, not parsed with Enum.TryParse, which would also accept "5".
     private static readonly Dictionary<string, EncodingPreset> PresetsByName =
-        Enum.GetValues<EncodingPreset>().ToDictionary(p => Name(p), StringComparer.OrdinalIgnoreCase);
+        Enum.GetValues<EncodingPreset>().ToDictionary(p => p.ToString().ToLowerInvariant(), StringComparer.OrdinalIgnoreCase);
 
     public static readonly string PresetMessage =
         $"'Preset' must be one of: {string.Join(", ", PresetsByName.Keys)}.";
@@ -55,9 +55,6 @@ internal static class CompressSettings
         preset = default;
         return name is not null && PresetsByName.TryGetValue(name, out preset);
     }
-
-    /// <summary>The preset's x264 name, as requests and Jobs show it.</summary>
-    public static string Name(EncodingPreset preset) => preset.ToString().ToLowerInvariant();
 }
 
 /// <summary>Creates a Pending Compress Job, which the Worker runs later.</summary>
@@ -83,7 +80,7 @@ public sealed class CompressVideoHandler(AppDbContext db, TimeProvider time)
         }
 
         // The endpoint's validator has already rejected these; this guards any other caller.
-        if (!CompressSettings.IsAllowedCrf(request.Crf))
+        if (request.Crf is not { } crf || !CompressSettings.IsAllowedCrf(crf))
         {
             return Error.Validation("job.crf_out_of_range", CompressSettings.CrfMessage, field: "crf");
         }
@@ -93,7 +90,7 @@ public sealed class CompressVideoHandler(AppDbContext db, TimeProvider time)
             return Error.Validation("job.preset_unsupported", CompressSettings.PresetMessage, field: "preset");
         }
 
-        var job = Job.Submit(video.Id, new CompressParameters(request.Crf!.Value, preset), time.GetUtcNow());
+        var job = Job.Submit(video.Id, new CompressParameters(crf, preset), time.GetUtcNow());
         db.Jobs.Add(job);
         await db.SaveChangesAsync(cancellationToken);
 

@@ -60,9 +60,7 @@ public static class FFmpegArguments
             [
                 .. Input(inputPath),
                 .. FirstVideoAndAudio,
-                .. H264(compress.Crf, compress.Preset),
-                "-c:a", "aac",
-                "-movflags", "+faststart",
+                .. Mp4(H264(compress.Crf, compress.Preset)),
                 "-y", outputPath,
             ],
             _ => throw new ArgumentOutOfRangeException(
@@ -72,13 +70,7 @@ public static class FFmpegArguments
     /// <summary>The codecs FFmpeg re-encodes with, chosen so the container can hold them.</summary>
     private static string[] Encoding(Container container) => container switch
     {
-        Container.Mp4 =>
-        [
-            .. DefaultH264,
-            "-c:a", "aac",
-            // The index at the front, so players can start before the whole file has downloaded.
-            "-movflags", "+faststart",
-        ],
+        Container.Mp4 => Mp4(DefaultH264),
         Container.Mov or Container.Mkv => [.. DefaultH264, "-c:a", "aac"],
         Container.Avi => [.. DefaultH264, "-c:a", "libmp3lame"],
         Container.Webm =>
@@ -91,6 +83,15 @@ public static class FFmpegArguments
         ],
         _ => throw new ArgumentOutOfRangeException(nameof(container), container, "No encoding for this container."),
     };
+
+    /// <summary>An MP4 with the given H.264 video encoding and AAC audio.</summary>
+    private static string[] Mp4(string[] h264) =>
+    [
+        .. h264,
+        "-c:a", "aac",
+        // The index at the front, so players can start before the whole file has downloaded.
+        "-movflags", "+faststart",
+    ];
 
     /// <summary>
     /// The first video stream and, if there is one, the first audio stream: other streams (subtitles, data) may not
