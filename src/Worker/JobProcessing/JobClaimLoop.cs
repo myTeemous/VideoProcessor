@@ -81,7 +81,8 @@ internal sealed class JobClaimLoop(
     }
 
     /// <summary>
-    /// Takes back Processing Jobs whose lease has run out, which means their Worker stopped without finishing them:
+    /// Takes back Processing Jobs whose lease has run out, which means their run stopped without recording an end
+    /// (the Worker died or shut down, or an infrastructure failure was thrown):
     /// back to Pending while attempts remain, otherwise Failed. Any Worker may do this. A Worker whose Job is taken
     /// back finds out when it next renews the lease, and stops.
     /// </summary>
@@ -103,12 +104,12 @@ internal sealed class JobClaimLoop(
 
         if (recovered > 0)
         {
-            logger.LogWarning("Took back {Count} Jobs whose Worker stopped without finishing them.", recovered);
+            logger.LogWarning("Took back {Count} Jobs whose run stopped without finishing.", recovered);
         }
     }
 
     private const string OutOfAttemptsMessage =
-        "The Job ran out of attempts: the Worker running it stopped before finishing every time it was tried.";
+        "The Job ran out of attempts: every time it was tried, its run stopped before finishing.";
 
     /// <summary>Claims the oldest Pending Job in one statement, or returns null when there is none.</summary>
     private async Task<JobClaim?> ClaimNextJobAsync(AppDbContext db, CancellationToken cancellationToken)

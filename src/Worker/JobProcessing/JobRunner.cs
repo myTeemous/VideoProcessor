@@ -102,8 +102,9 @@ internal sealed class JobRunner(
 
         try
         {
-            // Status and AttemptCount are concurrency tokens: this saves only if the claim still holds.
-            await db.SaveChangesAsync(stoppingToken);
+            // Status and AttemptCount are concurrency tokens: this saves only if the claim still holds. Not cancelled
+            // by shutdown: the work is done, and recording it is one short statement.
+            await db.SaveChangesAsync(CancellationToken.None);
         }
         catch (DbUpdateConcurrencyException)
         {

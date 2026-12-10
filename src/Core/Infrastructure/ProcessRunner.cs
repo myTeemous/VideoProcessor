@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 
 namespace VideoProcessor.Core.Infrastructure;
@@ -8,6 +9,9 @@ namespace VideoProcessor.Core.Infrastructure;
 /// </summary>
 internal static class ProcessRunner
 {
+    /// <summary>How long a cancelled run waits for the killed process to exit.</summary>
+    private static readonly TimeSpan KillWaitTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>Runs the tool to completion. Cancelling kills it, with any processes it started.</summary>
     public static async Task<ProcessOutcome> RunAsync(
         string fileName,
@@ -40,12 +44,16 @@ internal static class ProcessRunner
             try
             {
                 process.Kill(entireProcessTree: true);
+
+                // Kill only starts termination. Wait briefly so the caller can delete the files the tool held open.
+                process.WaitForExit(KillWaitTimeout);
             }
-            catch (InvalidOperationException)
+            catch (Exception e) when (e is InvalidOperationException or Win32Exception)
             {
-                // It exited on its own just before the kill.
+                // It exited on its own just before the kill, or was already terminating.
             }
 
+            // Always the cancellation, never a kill failure, so callers see why the run stopped.
             throw;
         }
 
