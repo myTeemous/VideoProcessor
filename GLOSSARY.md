@@ -33,6 +33,10 @@ _Avoid_: Task, action, transform
 A User's request to run one Operation, with its parameters, on one Video. Its status is **Pending**, **Processing**, **Completed** or **Failed**.
 _Avoid_: Task, request, work item
 
+**Attempt**:
+One run of a Job by a Worker, from claiming it to recording how it ended. A Job whose Worker stops mid-run is tried again, up to a maximum number of Attempts, and then Failed.
+_Avoid_: Retry (as a count), try
+
 **Output**:
 The single file a Completed Job produced. Outputs are not Videos and cannot themselves be processed.
 _Avoid_: Result, processed video, rendition, derivative

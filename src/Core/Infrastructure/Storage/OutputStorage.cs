@@ -19,6 +19,9 @@ public sealed class OutputStorage(BlobServiceClient blobService, IOptions<BlobSt
             new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = contentType } },
             cancellationToken);
 
+    public async Task DeleteIfExistsAsync(string blobName, CancellationToken cancellationToken) =>
+        await Outputs.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+
     /// <summary>A URL that can only read the one Output blob, valid until <paramref name="expiresAt"/>.</summary>
     public Uri GetReadUrl(string blobName, DateTimeOffset expiresAt) =>
         Outputs.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Read, expiresAt);

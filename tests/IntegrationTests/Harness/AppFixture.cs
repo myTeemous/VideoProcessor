@@ -23,7 +23,7 @@ namespace VideoProcessor.IntegrationTests.Harness;
 /// Starts PostgreSQL and Azurite in containers, the Api through <see cref="ApiFactory"/>
 /// and the Worker host in-process, all sharing one database and one storage account.
 /// </summary>
-public sealed class AppFixture : IAsyncLifetime
+public class AppFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
@@ -98,6 +98,55 @@ public sealed class AppFixture : IAsyncLifetime
         await blob.UploadAsync(content, overwrite: true);
     }
 
+    /// <summary>
+    /// Inserts a Job as if a Worker had claimed it <paramref name="attemptCount"/> times and the last claim's lease
+    /// ran out at <paramref name="leaseExpiresAt"/>: what a Worker that died mid-Job leaves behind.
+    /// </summary>
+    public async Task<Guid> InsertProcessingJobAsync(
+        Guid videoId,
+        OperationParameters parameters,
+        int attemptCount,
+        DateTimeOffset leaseExpiresAt)
+    {
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var job = Job.Submit(videoId, parameters, DateTimeOffset.UtcNow);
+        var entry = db.Jobs.Add(job);
+        entry.Property(j => j.Status).CurrentValue = JobStatus.Processing;
+        entry.Property(j => j.AttemptCount).CurrentValue = attemptCount;
+        entry.Property(j => j.LeaseExpiresAt).CurrentValue = leaseExpiresAt;
+        entry.Property(j => j.ClaimedBy).CurrentValue = "a-worker-that-died";
+        entry.Property(j => j.StartedAt).CurrentValue = leaseExpiresAt;
+        await db.SaveChangesAsync();
+
+        return job.Id;
+    }
+
+    /// <summary>How many times Workers have claimed the Job, which no endpoint shows.</summary>
+    public async Task<int> GetAttemptCountAsync(Guid jobId)
+    {
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Jobs.Where(j => j.Id == jobId).Select(j => j.AttemptCount).SingleAsync();
+    }
+
+    /// <summary>When the Job's current lease runs out, which no endpoint shows.</summary>
+    public async Task<DateTimeOffset?> GetLeaseExpiresAtAsync(Guid jobId)
+    {
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Jobs.Where(j => j.Id == jobId).Select(j => j.LeaseExpiresAt).SingleAsync();
+    }
+
+    /// <summary>Deletes a Video's row, and with it its Jobs, as deleting a Video will.</summary>
+    public async Task DeleteVideoRowAsync(Guid videoId)
+    {
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Videos.Where(v => v.Id == videoId).ExecuteDeleteAsync();
+    }
+
     private ApiFactory Api => _api ?? throw new InvalidOperationException("Fixture not initialised.");
 
     public async Task InitializeAsync()
@@ -122,9 +171,19 @@ public sealed class AppFixture : IAsyncLifetime
             ["Worker:PollInterval"] = WorkerPollInterval.ToString(),
             ["Worker:WorkingDirectory"] = _workingDirectory,
         });
+        workerBuilder.Configuration.AddInMemoryCollection(WorkerSettings);
         workerBuilder.Services.AddSingleton<TimeProvider>(Time);
+        ConfigureWorkerServices(workerBuilder.Services);
         _worker = workerBuilder.Build();
         await _worker.StartAsync();
+    }
+
+    /// <summary>Worker configuration a derived fixture overrides.</summary>
+    protected virtual IReadOnlyDictionary<string, string?> WorkerSettings { get; } = new Dictionary<string, string?>();
+
+    /// <summary>Lets a derived fixture replace the Worker's services. The Api's are never replaced.</summary>
+    protected virtual void ConfigureWorkerServices(IServiceCollection services)
+    {
     }
 
     public async Task DisposeAsync()
