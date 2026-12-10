@@ -49,6 +49,9 @@ internal static class JobApi
         return (await response.Content.ReadFromJsonAsync<JobView>())!;
     }
 
+    public static async Task<JobView> GetJob(HttpClient client, Guid jobId) =>
+        (await client.GetFromJsonAsync<JobView>($"/jobs/{jobId}"))!;
+
     /// <summary>
     /// Polls the Job until it is Completed or Failed. Each round advances the Worker's fake clock past its poll
     /// interval, so an idle Worker looks for Pending Jobs again.

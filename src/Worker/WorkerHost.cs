@@ -16,6 +16,8 @@ public static class WorkerHost
             .Validate(o => o.Concurrency > 0, "Worker:Concurrency must be positive.")
             .Validate(o => o.PollInterval > TimeSpan.Zero, "Worker:PollInterval must be positive.")
             .Validate(o => o.LeaseDuration > TimeSpan.Zero, "Worker:LeaseDuration must be positive.")
+            .Validate(o => o.MaxAttempts > 0, "Worker:MaxAttempts must be positive.")
+            .Validate(o => o.MaxRunTime > TimeSpan.Zero, "Worker:MaxRunTime must be positive.")
             .Validate(o => !string.IsNullOrWhiteSpace(o.WorkingDirectory), "Worker:WorkingDirectory is required.")
             .ValidateOnStart();
         builder.Services.AddScoped<JobRunner>();

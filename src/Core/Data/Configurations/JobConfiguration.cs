@@ -25,6 +25,11 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.Property(j => j.ErrorMessage).HasMaxLength(Job.MaxErrorMessageLength);
         builder.Property(j => j.ClaimedBy).HasMaxLength(128);
 
+        // The Worker records how a Job ended only if its claim still holds: the Job is still Processing on the
+        // attempt it claimed, not taken back after its lease ran out or claimed again since.
+        builder.Property(j => j.Status).IsConcurrencyToken();
+        builder.Property(j => j.AttemptCount).IsConcurrencyToken();
+
         // One JSON shape per Operation, told apart by its discriminator. Parameter records compare by value,
         // so EF's default comparison detects changes correctly.
         builder.Property(j => j.Parameters)
