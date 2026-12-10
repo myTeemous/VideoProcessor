@@ -41,6 +41,14 @@ internal sealed class JobRunner(
             return;
         }
 
+        // The loaded Job's Status and AttemptCount are the concurrency tokens the final save checks, so they must be
+        // this claim's. They can only differ if the Job was taken back between the claim and this load.
+        if (job.Status != JobStatus.Processing || job.AttemptCount != claim.Attempt)
+        {
+            logger.LogInformation("Job {JobId} was taken back before it started; dropping it.", job.Id);
+            return;
+        }
+
         using var timeLimit = new CancellationTokenSource(options.Value.MaxRunTime, time);
         using var claimLost = new CancellationTokenSource();
         using var run = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, timeLimit.Token, claimLost.Token);
@@ -168,7 +176,10 @@ internal sealed class JobRunner(
         }
     }
 
-    /// <summary>Deletes an Output that was uploaded but will never be recorded.</summary>
+    /// <summary>
+    /// Deletes an Output that was uploaded but will never be recorded. Not cancellable: it is cleanup, and runs
+    /// after the run's tokens may already be cancelled.
+    /// </summary>
     private async Task DeleteOutputAsync(Result<Output>? outcome)
     {
         if (outcome is not { IsSuccess: true })
