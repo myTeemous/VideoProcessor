@@ -4,6 +4,8 @@ An Upload slot's write-only SAS URL has to stay valid long enough for a multi-GB
 
 Confirm takes longer because of the copy, but a copy within one storage account never moves bytes through the Api. Blobs left behind by Confirms that never finished are in either container, so the cleanup sweep for Videos stuck in AwaitingUpload has to delete from both.
 
+The sweep (`Cleanup:Interval`, hourly; `Cleanup:Cutoff`, 24 hours) deletes the Video rows first, in one statement that only matches rows still AwaitingUpload, and then their blobs. A Confirm that races it either finds its Video gone and fails, or wins and makes the Video Ready so the sweep no longer selects it: no Ready Video can lose its file. The cost is that blobs whose deletion fails after their row is gone are left behind; the sweep logs their names.
+
 ## Considered Options
 
 - **A short Upload slot lifetime**: only narrows the window, and a short lifetime breaks slow multi-GB uploads.

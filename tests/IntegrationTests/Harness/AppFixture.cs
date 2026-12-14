@@ -37,6 +37,9 @@ public class AppFixture : IAsyncLifetime
     /// <summary>How long an idle Worker waits, on its fake clock, before looking for Pending Jobs again.</summary>
     public static readonly TimeSpan WorkerPollInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long the Worker waits, on its fake clock, between cleanup sweeps.</summary>
+    public static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(1);
+
     /// <summary>Where the Worker creates each Job's working directory.</summary>
     private readonly string _workingDirectory =
         Path.Combine(Path.GetTempPath(), $"videoprocessor-tests-{Guid.NewGuid():N}");
@@ -83,8 +86,8 @@ public class AppFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Overwrites a confirmed Video's stored file, which no endpoint can do. Lets a test make FFmpeg fail on a Video
-    /// that passed Confirm.
+    /// Writes a Video's file in the videos container, which no endpoint can do. Lets a test make FFmpeg fail on a Video
+    /// that passed Confirm, or leave the copy a Confirm that failed partway would.
     /// </summary>
     public async Task ReplaceVideoFileAsync(Guid videoId, BinaryData content)
     {
@@ -147,6 +150,33 @@ public class AppFixture : IAsyncLifetime
         await db.Videos.Where(v => v.Id == videoId).ExecuteDeleteAsync();
     }
 
+    /// <summary>The Video's service-generated blob name, which no endpoint shows.</summary>
+    public async Task<string> GetBlobNameAsync(Guid videoId)
+    {
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Videos.Where(v => v.Id == videoId).Select(v => v.BlobName).SingleAsync();
+    }
+
+    /// <summary>Moves a Video's creation time, which no endpoint can do, so the Worker's sweep sees it as old or recent.</summary>
+    public async Task BackdateVideoAsync(Guid videoId, DateTimeOffset createdAt)
+    {
+        await using var scope = Api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Videos.Where(v => v.Id == videoId)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.CreatedAt, createdAt));
+    }
+
+    /// <summary>Whether a blob of this name is in the uploads container and in the videos container.</summary>
+    public async Task<(bool Upload, bool Video)> GetBlobsExistAsync(string blobName)
+    {
+        var blobService = Api.Services.GetRequiredService<BlobServiceClient>();
+        var options = Api.Services.GetRequiredService<IOptions<BlobStorageOptions>>().Value;
+        var upload = await blobService.GetBlobContainerClient(options.UploadsContainer).GetBlobClient(blobName).ExistsAsync();
+        var video = await blobService.GetBlobContainerClient(options.VideosContainer).GetBlobClient(blobName).ExistsAsync();
+        return (upload.Value, video.Value);
+    }
+
     private ApiFactory Api => _api ?? throw new InvalidOperationException("Fixture not initialised.");
 
     public async Task InitializeAsync()
@@ -170,6 +200,7 @@ public class AppFixture : IAsyncLifetime
         {
             ["Worker:PollInterval"] = WorkerPollInterval.ToString(),
             ["Worker:WorkingDirectory"] = _workingDirectory,
+            ["Cleanup:Interval"] = CleanupInterval.ToString(),
         });
         workerBuilder.Configuration.AddInMemoryCollection(WorkerSettings);
         workerBuilder.Services.AddSingleton<TimeProvider>(Time);
