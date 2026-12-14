@@ -69,7 +69,10 @@ public sealed class DeleteVideoHandler(
 
             // Its Jobs and their Outputs go with it (cascade).
             await db.Videos.Where(v => v.Id == videoId).ExecuteDeleteAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+
+            // Not cancelled by the request: if the client aborted mid-commit, the rows could be gone with the
+            // cancellation still thrown here, and then no one would delete the files.
+            await transaction.CommitAsync(CancellationToken.None);
 
             videoBlobName = blobName;
             outputBlobNames = [.. jobs.Select(j => j.OutputBlobName).OfType<string>()];
