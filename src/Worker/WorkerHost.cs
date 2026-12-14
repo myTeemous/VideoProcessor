@@ -1,4 +1,5 @@
 using VideoProcessor.Core;
+using VideoProcessor.Worker.Cleanup;
 using VideoProcessor.Worker.JobProcessing;
 
 namespace VideoProcessor.Worker;
@@ -29,6 +30,14 @@ public static class WorkerHost
             .ValidateOnStart();
         builder.Services.AddScoped<JobRunner>();
         builder.Services.AddHostedService<JobClaimLoop>();
+
+        builder.Services.AddOptions<CleanupOptions>()
+            .BindConfiguration(CleanupOptions.SectionName)
+            .Validate(o => o.Interval > TimeSpan.Zero, "Cleanup:Interval must be positive.")
+            .Validate(o => o.Interval <= MaxTimerPeriod, "Cleanup:Interval must be at most 49 days.")
+            .Validate(o => o.Cutoff > TimeSpan.Zero, "Cleanup:Cutoff must be positive.")
+            .ValidateOnStart();
+        builder.Services.AddHostedService<UnconfirmedVideoSweep>();
 
         return builder;
     }
