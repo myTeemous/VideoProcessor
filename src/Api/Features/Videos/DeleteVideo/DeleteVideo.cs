@@ -36,8 +36,9 @@ public sealed class DeleteVideoHandler(
 
         await using (var transaction = await db.Database.BeginTransactionAsync(cancellationToken))
         {
-            // Locking the Video row makes a concurrent Job submission for it wait until this transaction ends, and
-            // then fail on the missing Video, so no Job can be added behind the check below.
+            // Locking the Video row makes a concurrent Job submission for it wait until this transaction ends, so no
+            // Job can be added behind the check below. That submission then fails its foreign key, which the
+            // Processing handlers don't map yet, so its client sees a 500.
             var blobName = await db.Database.SqlQuery<string>(
                     $"""
                     SELECT "BlobName" AS "Value" FROM "Videos"
