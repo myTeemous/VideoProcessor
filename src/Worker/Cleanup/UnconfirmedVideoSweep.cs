@@ -59,13 +59,11 @@ internal sealed class UnconfirmedVideoSweep(
         var cutoff = time.GetUtcNow() - options.Value.Cutoff;
 
         var swept = 0;
-        while (true)
+        var storageFailed = false;
+        while (!storageFailed)
         {
             var blobNames = await DeleteBatchAsync(db, cutoff, cancellationToken);
-            foreach (var blobName in blobNames)
-            {
-                await DeleteBlobsAsync(storage, blobName, cancellationToken);
-            }
+            storageFailed = !await DeleteBatchBlobsAsync(storage, blobNames);
 
             swept += blobNames.Count;
             if (blobNames.Count < BatchSize)
@@ -78,6 +76,33 @@ internal sealed class UnconfirmedVideoSweep(
         {
             logger.LogInformation("Deleted {Count} Videos that were never confirmed.", swept);
         }
+
+        if (storageFailed)
+        {
+            // Stop here, so the rows not yet deleted keep their blobs findable until storage is back.
+            logger.LogWarning("Stopped sweeping unconfirmed Videos after a storage failure; the rest wait for the next sweep.");
+        }
+    }
+
+    /// <summary>
+    /// How long a batch's blob deletions may take. Their rows are already gone, so no later sweep can find these
+    /// blobs: deletion goes on when the Worker is stopping, up to this limit. A wall-clock limit, not the injected
+    /// <see cref="TimeProvider"/>, since it bounds how long real storage calls may hold up shutdown.
+    /// </summary>
+    private static readonly TimeSpan BlobDeletionGracePeriod = TimeSpan.FromMinutes(1);
+
+    /// <summary>Deletes the blobs of a deleted batch of Videos; false when any deletion failed.</summary>
+    private async Task<bool> DeleteBatchBlobsAsync(VideoStorage storage, List<string> blobNames)
+    {
+        using var grace = new CancellationTokenSource(BlobDeletionGracePeriod);
+        var allDeleted = true;
+        foreach (var blobName in blobNames)
+        {
+            // Every name is tried, even after a failure, so each blob is either deleted or logged.
+            allDeleted &= await DeleteBlobsAsync(storage, blobName, grace.Token);
+        }
+
+        return allDeleted;
     }
 
     /// <summary>
@@ -103,14 +128,18 @@ internal sealed class UnconfirmedVideoSweep(
                 """)
             .ToListAsync(cancellationToken);
 
-    /// <summary>Deletes the Video's upload and any copy in the videos container. Missing blobs are fine.</summary>
-    private async Task DeleteBlobsAsync(VideoStorage storage, string blobName, CancellationToken cancellationToken)
+    /// <summary>
+    /// Deletes the Video's upload and any copy in the videos container; false when either deletion failed.
+    /// Missing blobs are fine.
+    /// </summary>
+    private async Task<bool> DeleteBlobsAsync(VideoStorage storage, string blobName, CancellationToken cancellationToken)
     {
-        await DeleteBlobAsync(storage.DeleteUploadAsync, "uploads", blobName, cancellationToken);
-        await DeleteBlobAsync(storage.DeleteVideoAsync, "videos", blobName, cancellationToken);
+        var upload = await DeleteBlobAsync(storage.DeleteUploadAsync, "uploads", blobName, cancellationToken);
+        var video = await DeleteBlobAsync(storage.DeleteVideoAsync, "videos", blobName, cancellationToken);
+        return upload && video;
     }
 
-    private async Task DeleteBlobAsync(
+    private async Task<bool> DeleteBlobAsync(
         Func<string, CancellationToken, Task> delete,
         string container,
         string blobName,
@@ -119,16 +148,15 @@ internal sealed class UnconfirmedVideoSweep(
         try
         {
             await delete(blobName, cancellationToken);
+            return true;
         }
         catch (Exception e)
         {
-            // The row is gone, so no later sweep finds this blob again: name it for whoever cleans up by hand.
+            // Storage failed or the grace period ran out. The row is gone, so no later sweep finds this blob again:
+            // name it for whoever cleans up by hand.
             logger.LogError(
                 e, "Deleting blob {BlobName} from the {Container} container failed; it may be left behind.", blobName, container);
-            if (e is OperationCanceledException)
-            {
-                throw;
-            }
+            return false;
         }
     }
 }
