@@ -40,6 +40,9 @@ public class AppFixture : IAsyncLifetime
     /// <summary>How long the Worker waits, on its fake clock, between cleanup sweeps.</summary>
     public static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(1);
 
+    /// <summary>How long a Video may stay AwaitingUpload, on the Worker's fake clock, before the sweep deletes it.</summary>
+    public static readonly TimeSpan CleanupCutoff = TimeSpan.FromHours(24);
+
     /// <summary>Where the Worker creates each Job's working directory.</summary>
     private readonly string _workingDirectory =
         Path.Combine(Path.GetTempPath(), $"videoprocessor-tests-{Guid.NewGuid():N}");
@@ -201,6 +204,7 @@ public class AppFixture : IAsyncLifetime
             ["Worker:PollInterval"] = WorkerPollInterval.ToString(),
             ["Worker:WorkingDirectory"] = _workingDirectory,
             ["Cleanup:Interval"] = CleanupInterval.ToString(),
+            ["Cleanup:Cutoff"] = CleanupCutoff.ToString(),
         });
         workerBuilder.Configuration.AddInMemoryCollection(WorkerSettings);
         workerBuilder.Services.AddSingleton<TimeProvider>(Time);

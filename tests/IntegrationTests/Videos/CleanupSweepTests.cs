@@ -10,8 +10,7 @@ namespace VideoProcessor.IntegrationTests.Videos;
 [Collection(AppCollection.Name)]
 public sealed class CleanupSweepTests(AppFixture app)
 {
-    /// <summary>The sweep's default cutoff.</summary>
-    private static readonly TimeSpan Cutoff = TimeSpan.FromHours(24);
+    private static readonly TimeSpan Cutoff = AppFixture.CleanupCutoff;
 
     [Fact]
     public async Task Old_awaiting_upload_video_with_a_partial_blob_is_deleted_from_storage_and_database_and_a_recent_one_remains()
@@ -31,7 +30,10 @@ public sealed class CleanupSweepTests(AppFixture app)
 
         await PollUntilDeleted(client, old.VideoId);
 
-        (await app.GetBlobsExistAsync(oldBlobName)).Should().Be((false, false), "the sweep deletes the upload and its copy");
+        // The sweep deletes the row first, then the upload and its copy.
+        await PollUntil(
+            async () => await app.GetBlobsExistAsync(oldBlobName) == (false, false),
+            $"Blob {oldBlobName} is still in storage.");
 
         (await client.GetAsync($"/videos/{recent.VideoId}")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await app.GetBlobsExistAsync(recentBlobName)).Upload.Should().BeTrue();
@@ -63,18 +65,23 @@ public sealed class CleanupSweepTests(AppFixture app)
         rejectedBody.Status.Should().Be("Rejected");
     }
 
+    private Task PollUntilDeleted(HttpClient client, Guid videoId) =>
+        PollUntil(
+            async () => (await client.GetAsync($"/videos/{videoId}")).StatusCode == HttpStatusCode.NotFound,
+            $"Video {videoId} was not swept.");
+
     /// <summary>
-    /// Polls the Video until it is gone. Each round advances the Worker's fake clock past the sweep interval, so the
-    /// Worker sweeps again.
+    /// Polls until <paramref name="done"/> holds. Each round advances the Worker's fake clock past the sweep interval,
+    /// so the Worker sweeps again.
     /// </summary>
-    private async Task PollUntilDeleted(HttpClient client, Guid videoId)
+    private async Task PollUntil(Func<Task<bool>> done, string timeoutMessage)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        while ((await client.GetAsync($"/videos/{videoId}")).StatusCode != HttpStatusCode.NotFound)
+        while (!await done())
         {
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException($"Video {videoId} was not swept.");
+                throw new TimeoutException(timeoutMessage);
             }
 
             app.Time.Advance(AppFixture.CleanupInterval);

@@ -82,9 +82,9 @@ internal sealed class UnconfirmedVideoSweep(
 
     /// <summary>
     /// Deletes up to <see cref="BatchSize"/> old AwaitingUpload Videos in one statement and returns their blob names.
-    /// The rows go before the blobs: a Confirm racing the sweep then either finds its Video gone and fails, leaving
-    /// the blobs to the sweep, or wins and makes the Video Ready, so the sweep no longer selects it and never deletes
-    /// a Ready Video's file. Rows another Worker's sweep has locked are skipped.
+    /// The rows go before the blobs, so a Confirm racing the sweep can never leave a Ready Video without its file:
+    /// if Confirm saves first, the Video is no longer AwaitingUpload and the sweep skips it; if the sweep deletes
+    /// first, Confirm's save fails. Rows another Worker's sweep has locked are skipped.
     /// </summary>
     private static async Task<List<string>> DeleteBatchAsync(
         AppDbContext db,
@@ -106,15 +106,29 @@ internal sealed class UnconfirmedVideoSweep(
     /// <summary>Deletes the Video's upload and any copy in the videos container. Missing blobs are fine.</summary>
     private async Task DeleteBlobsAsync(VideoStorage storage, string blobName, CancellationToken cancellationToken)
     {
+        await DeleteBlobAsync(storage.DeleteUploadAsync, "uploads", blobName, cancellationToken);
+        await DeleteBlobAsync(storage.DeleteVideoAsync, "videos", blobName, cancellationToken);
+    }
+
+    private async Task DeleteBlobAsync(
+        Func<string, CancellationToken, Task> delete,
+        string container,
+        string blobName,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            await storage.DeleteUploadAsync(blobName, cancellationToken);
-            await storage.DeleteVideoAsync(blobName, cancellationToken);
+            await delete(blobName, cancellationToken);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e)
         {
             // The row is gone, so no later sweep finds this blob again: name it for whoever cleans up by hand.
-            logger.LogError(e, "Deleting the blobs of an unconfirmed Video failed; blob {BlobName} may be left behind.", blobName);
+            logger.LogError(
+                e, "Deleting blob {BlobName} from the {Container} container failed; it may be left behind.", blobName, container);
+            if (e is OperationCanceledException)
+            {
+                throw;
+            }
         }
     }
 }
