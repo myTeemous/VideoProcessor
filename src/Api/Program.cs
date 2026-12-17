@@ -86,8 +86,10 @@ if (app.Environment.IsDevelopment())
         await db.Database.MigrateAsync(app.Lifetime.ApplicationStopping);
     }
 
-    // Outside Development the blob containers are provisioned with the storage account.
-    await app.Services.GetRequiredService<VideoStorage>().EnsureContainersExistAsync(app.Lifetime.ApplicationStopping);
+    // Outside Development the blob containers and CORS rules are provisioned with the storage account.
+    var videoStorage = app.Services.GetRequiredService<VideoStorage>();
+    await videoStorage.EnsureContainersExistAsync(app.Lifetime.ApplicationStopping);
+    await videoStorage.AllowBrowserAccessAsync(app.Lifetime.ApplicationStopping);
     await app.Services.GetRequiredService<OutputStorage>().EnsureContainerExistsAsync(app.Lifetime.ApplicationStopping);
 
     app.MapOpenApi().AllowAnonymous();

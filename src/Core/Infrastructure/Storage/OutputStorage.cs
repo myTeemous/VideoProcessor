@@ -22,7 +22,7 @@ public sealed class OutputStorage(BlobServiceClient blobService, IOptions<BlobSt
     public async Task DeleteIfExistsAsync(string blobName, CancellationToken cancellationToken) =>
         await Outputs.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
 
-    /// <summary>A URL that can only read the one Output blob, valid until <paramref name="expiresAt"/>.</summary>
-    public Uri GetReadUrl(string blobName, DateTimeOffset expiresAt) =>
-        Outputs.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Read, expiresAt);
+    /// <summary>A URL a browser can only read the one Output blob through, valid until <paramref name="expiresAt"/>.</summary>
+    public Uri GetDownloadUrl(string blobName, DateTimeOffset expiresAt) =>
+        options.Value.ToPublic(Outputs.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Read, expiresAt), blobService.Uri);
 }
