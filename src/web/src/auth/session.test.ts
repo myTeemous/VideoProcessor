@@ -191,6 +191,34 @@ describe('AuthSession', () => {
     expect(session.isLoggedIn()).toBe(true);
   });
 
+  it('follows a logout in another tab', async () => {
+    const { create, session } = setUp();
+    await session.login('user@example.com', 'Correct-horse-1');
+    const otherTab = create();
+    let notified = 0;
+    session.subscribe(() => (notified += 1));
+
+    otherTab.logout();
+    session.syncFromStore();
+
+    expect(session.isLoggedIn()).toBe(false);
+    expect(notified).toBe(1);
+  });
+
+  it('does not log the browser back in by refreshing after another tab logged out', async () => {
+    const { api, clock, create, session } = setUp();
+    await session.login('user@example.com', 'Correct-horse-1');
+    const otherTab = create();
+
+    otherTab.logout();
+    clock.now += 3600 * 1000;
+    api.expireAccessToken();
+    await session.fetch('/api/videos');
+
+    expect(session.isLoggedIn()).toBe(false);
+    expect(create().isLoggedIn()).toBe(false);
+  });
+
   it('logging out forgets the tokens', async () => {
     const { create, session } = setUp();
     await session.login('user@example.com', 'Correct-horse-1');

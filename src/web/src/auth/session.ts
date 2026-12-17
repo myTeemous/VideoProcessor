@@ -77,10 +77,23 @@ export class AuthSession {
   }
 
   /**
+   * Takes up the tokens another tab stored, or its logout. The store is shared by every tab, so it, not this
+   * instance, says whether the User is logged in. Call it on the window's storage event.
+   */
+  syncFromStore(): void {
+    const stored = load(this.options.store);
+    if (stored?.refreshToken === this.tokens?.refreshToken) {
+      return;
+    }
+    this.apply(stored);
+  }
+
+  /**
    * fetch with the User's access token, refreshed first when it is about to expire and once more if refused.
    * Bound, so it can be passed around as a plain function.
    */
   readonly fetch = async (input: string, init: RequestInit = {}): Promise<Response> => {
+    this.syncFromStore();
     if (this.tokens && this.tokens.expiresAt - expiryMargin <= this.options.now()) {
       await this.refresh();
     }
@@ -121,7 +134,9 @@ export class AuthSession {
     const response = await this.postJson('/api/auth/refresh', { refreshToken: refreshing.refreshToken });
     const tokens = response.ok ? this.toTokens(await response.json()) : null;
 
-    // The User logged out, or in again, while this was in flight: its answer is about tokens no longer held.
+    // The User logged out, or in again, here or in another tab, while this was in flight: its answer is about
+    // tokens no longer held, and storing it would log the browser back in.
+    this.syncFromStore();
     if (this.tokens !== refreshing) {
       return false;
     }
@@ -155,13 +170,18 @@ export class AuthSession {
   }
 
   private setTokens(tokens: Tokens | null): void {
-    const wasLoggedIn = this.tokens !== null;
-    this.tokens = tokens;
     if (tokens) {
       this.options.store.setItem(storageKey, JSON.stringify(tokens));
     } else {
       this.options.store.removeItem(storageKey);
     }
+    this.apply(tokens);
+  }
+
+  /** Holds the tokens without storing them, telling listeners when the User logged in or out. */
+  private apply(tokens: Tokens | null): void {
+    const wasLoggedIn = this.tokens !== null;
+    this.tokens = tokens;
     if (wasLoggedIn !== (tokens !== null)) {
       this.listeners.forEach((listener) => listener());
     }

@@ -9,6 +9,8 @@ import { VideosPage } from './videos/VideosPage';
 import './styles.css';
 
 const session = new AuthSession({ fetch: (input, init) => fetch(input, init), store: localStorage, now: Date.now });
+// Another tab logged in, refreshed or logged out.
+window.addEventListener('storage', () => session.syncFromStore());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
