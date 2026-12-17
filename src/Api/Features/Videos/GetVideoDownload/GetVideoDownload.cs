@@ -37,7 +37,7 @@ public sealed class GetVideoDownloadHandler(
         }
 
         var expiresAt = time.GetUtcNow().Add(options.Value.UrlLifetime);
-        return new GetVideoDownloadResponse(storage.GetVideoReadUrl(video.BlobName, expiresAt), expiresAt);
+        return new GetVideoDownloadResponse(storage.GetVideoDownloadUrl(video.BlobName, expiresAt), expiresAt);
     }
 }
 

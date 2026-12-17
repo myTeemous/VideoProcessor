@@ -206,7 +206,11 @@ Run from the repository root. Integration tests and the local stack need Docker 
 | Start Postgres + Azurite only | `docker compose up -d postgres azurite` |
 | Run Api (Scalar at http://localhost:5080/scalar) | `dotnet run --project src/Api` |
 | Run Worker | `dotnet run --project src/Worker` |
-| Run whole stack (Api at http://localhost:8080) | `docker compose up --build` |
+| Run whole stack (web app at http://localhost:3000, Api at http://localhost:8080) | `docker compose up --build` |
+| Web: install dependencies | `npm ci --prefix src/web` |
+| Web: dev server (http://localhost:5173, proxies `/api` to the Api on :5080) | `npm run dev --prefix src/web` |
+| Web: test (Vitest) | `npm test --prefix src/web` |
+| Web: typecheck | `npm run typecheck --prefix src/web` |
 | Add migration | `dotnet ef migrations add <Name> --project src/Core --startup-project src/Api --output-dir Data/Migrations` |
 | Update database | `dotnet ef database update --project src/Core --startup-project src/Api` |
 | Format | `dotnet format` |

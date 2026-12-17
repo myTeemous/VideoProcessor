@@ -76,6 +76,9 @@ public class AppFixture : IAsyncLifetime
         return client;
     }
 
+    /// <summary>The blob endpoint the Api and Worker reach storage through.</summary>
+    public Uri BlobServiceUri => Api.Services.GetRequiredService<BlobServiceClient>().Uri;
+
     /// <summary>Whether the Worker's working directory for the Job still exists.</summary>
     public bool JobWorkingDirectoryExists(Guid jobId) =>
         Directory.Exists(Path.Combine(_workingDirectory, jobId.ToString("N")));

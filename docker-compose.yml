@@ -1,4 +1,5 @@
 # Local development stack: docker compose up --build
+# Web app: http://localhost:3000
 # Api: http://localhost:8080 (Scalar UI at /scalar)
 
 x-app-environment: &app-environment
@@ -38,6 +39,8 @@ services:
     environment:
       <<: *app-environment
       ASPNETCORE_ENVIRONMENT: Development
+      # Browsers on the host can't resolve "azurite": hand them Upload slot and download URLs on the published port.
+      BlobStorage__PublicEndpoint: http://localhost:10000/devstoreaccount1
     ports:
       - "8080:8080"
     depends_on:
@@ -58,6 +61,15 @@ services:
         condition: service_healthy
       azurite:
         condition: service_started
+
+  # Serves the React app and proxies /api to the Api. Its origin is in the Api's BlobStorage:CorsAllowedOrigins.
+  web:
+    build:
+      context: src/web
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
 
 volumes:
   postgres-data:
