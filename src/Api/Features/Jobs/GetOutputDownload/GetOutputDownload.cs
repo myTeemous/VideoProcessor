@@ -36,7 +36,7 @@ public sealed class GetOutputDownloadHandler(
         }
 
         var expiresAt = time.GetUtcNow().Add(options.Value.UrlLifetime);
-        return new GetOutputDownloadResponse(storage.GetReadUrl(output.BlobName, expiresAt), expiresAt);
+        return new GetOutputDownloadResponse(storage.GetDownloadUrl(output.BlobName, expiresAt), expiresAt);
     }
 }
 

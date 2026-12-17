@@ -7,7 +7,7 @@ function fakeApi() {
   let validAccessToken: string | null = null;
   let validRefreshToken: string | null = null;
   const requests: { url: string; authorization: string | null; body: unknown }[] = [];
-  const state = { refreshFails: false };
+  const state = { refreshFails: false, refreshStatus: null as number | null };
 
   const issueTokens = () => {
     issued += 1;
@@ -30,6 +30,9 @@ function fakeApi() {
       case '/api/auth/login':
         return body.password === 'Correct-horse-1' ? issueTokens() : json(401, { title: 'Unauthorized', status: 401, detail: 'Failed' });
       case '/api/auth/refresh':
+        if (state.refreshStatus) {
+          return new Response(null, { status: state.refreshStatus });
+        }
         return !state.refreshFails && body.refreshToken === validRefreshToken ? issueTokens() : new Response(null, { status: 401 });
       default:
         return authorization === `Bearer ${validAccessToken}` ? json(200, { ok: true }) : new Response(null, { status: 401 });
@@ -160,6 +163,32 @@ describe('AuthSession', () => {
     const { session } = setUp();
 
     await expect(session.register('user@example.com', 'short')).rejects.toThrow('Passwords must be at least 6 characters.');
+  });
+
+  it('stays logged out when the User logs out while a refresh is in flight', async () => {
+    const { api, clock, create, session } = setUp();
+    await session.login('user@example.com', 'Correct-horse-1');
+    clock.now += 3600 * 1000;
+
+    const request = session.fetch('/api/videos');
+    expect(api.requests.at(-1)?.url).toBe('/api/auth/refresh');
+    session.logout();
+    await request;
+
+    expect(session.isLoggedIn()).toBe(false);
+    expect(create().isLoggedIn()).toBe(false);
+  });
+
+  it('keeps the User logged in when the Api fails to refresh for a reason other than the token', async () => {
+    const { api, session } = setUp();
+    await session.login('user@example.com', 'Correct-horse-1');
+    api.expireAccessToken();
+    api.state.refreshStatus = 502;
+
+    const response = await session.fetch('/api/videos');
+
+    expect(response.status).toBe(401);
+    expect(session.isLoggedIn()).toBe(true);
   });
 
   it('logging out forgets the tokens', async () => {

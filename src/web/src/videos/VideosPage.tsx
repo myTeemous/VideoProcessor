@@ -6,7 +6,7 @@ import { VideoList } from './VideoList';
 export function VideosPage() {
   const { session } = useAuth();
   const [page, setPage] = useState(1);
-  const [version, setVersion] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
 
   return (
     <>
@@ -21,11 +21,11 @@ export function VideosPage() {
           onAdded={() => {
             // A new Video is the newest, so it appears on the first page.
             setPage(1);
-            setVersion((v) => v + 1);
+            setReloadKey((k) => k + 1);
           }}
         />
         <h2>Your Videos</h2>
-        <VideoList page={page} onPageChange={setPage} version={version} />
+        <VideoList page={page} onPageChange={setPage} reloadKey={reloadKey} />
       </main>
     </>
   );

@@ -30,7 +30,7 @@ export function AddVideoForm({ onAdded }: { onAdded: (video: Video) => void }) {
 
     setStep({ kind: 'uploading', fraction: 0 });
     try {
-      const video = await addVideo({ fetch: (url, init) => session.fetch(url, init), uploadBlocks }, file, (fraction) =>
+      const video = await addVideo({ fetch: session.fetch, uploadBlocks }, file, (fraction) =>
         setStep(fraction >= 1 ? { kind: 'confirming' } : { kind: 'uploading', fraction }),
       );
       setStep({ kind: 'done', video });

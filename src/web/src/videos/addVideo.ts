@@ -5,7 +5,6 @@ export type BlockUploader = (
   url: string,
   file: File,
   onProgress: (loadedBytes: number) => void,
-  signal?: AbortSignal,
 ) => Promise<void>;
 
 export interface AddVideoDependencies {
@@ -21,12 +20,11 @@ export async function addVideo(
   { fetch, uploadBlocks }: AddVideoDependencies,
   file: File,
   onProgress: (fraction: number) => void,
-  signal?: AbortSignal,
 ): Promise<Video> {
   const slot = await createUploadSlot(fetch, file.name, file.size);
 
   onProgress(0);
-  await uploadBlocks(slot.uploadUrl, file, (loaded) => onProgress(file.size === 0 ? 1 : loaded / file.size), signal);
+  await uploadBlocks(slot.uploadUrl, file, (loaded) => onProgress(file.size === 0 ? 1 : loaded / file.size));
 
   return confirm(fetch, slot.videoId);
 }

@@ -16,6 +16,7 @@ export function LoginPage() {
     <AuthForm
       title="Log in"
       submitLabel="Log in"
+      passwordAutoComplete="current-password"
       busyLabel="Logging in…"
       notice={registered ? 'Your account is ready. Log in to continue.' : undefined}
       onSubmit={(email, password) => session.login(email, password)}
@@ -40,6 +41,7 @@ export function RegisterPage() {
     <AuthForm
       title="Register"
       submitLabel="Register"
+      passwordAutoComplete="new-password"
       busyLabel="Registering…"
       onSubmit={async (email, password) => {
         await session.register(email, password);
@@ -58,12 +60,13 @@ interface AuthFormProps {
   title: string;
   submitLabel: string;
   busyLabel: string;
+  passwordAutoComplete: 'current-password' | 'new-password';
   notice?: string;
   onSubmit: (email: string, password: string) => Promise<void>;
   footer: ReactNode;
 }
 
-function AuthForm({ title, submitLabel, busyLabel, notice, onSubmit, footer }: AuthFormProps) {
+function AuthForm({ title, submitLabel, busyLabel, passwordAutoComplete, notice, onSubmit, footer }: AuthFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +97,7 @@ function AuthForm({ title, submitLabel, busyLabel, notice, onSubmit, footer }: A
           Password
           <input
             type="password"
-            autoComplete={submitLabel === 'Register' ? 'new-password' : 'current-password'}
+            autoComplete={passwordAutoComplete}
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}

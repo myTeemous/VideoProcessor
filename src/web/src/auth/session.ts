@@ -76,8 +76,11 @@ export class AuthSession {
     this.setTokens(null);
   }
 
-  /** fetch with the User's access token, refreshed first when it is about to expire and once more if refused. */
-  async fetch(input: string, init: RequestInit = {}): Promise<Response> {
+  /**
+   * fetch with the User's access token, refreshed first when it is about to expire and once more if refused.
+   * Bound, so it can be passed around as a plain function.
+   */
+  readonly fetch = async (input: string, init: RequestInit = {}): Promise<Response> => {
     if (this.tokens && this.tokens.expiresAt - expiryMargin <= this.options.now()) {
       await this.refresh();
     }
@@ -91,7 +94,7 @@ export class AuthSession {
     // Another request may have refreshed while this one was in flight; only refresh if it hasn't.
     const refreshed = this.tokens === sentWith ? await this.refresh() : this.tokens !== null;
     return refreshed ? this.send(input, init) : response;
-  }
+  };
 
   private send(input: string, init: RequestInit): Promise<Response> {
     const headers = new Headers(init.headers);
@@ -110,19 +113,29 @@ export class AuthSession {
   }
 
   private async exchangeRefreshToken(): Promise<boolean> {
-    const refreshToken = this.tokens?.refreshToken;
-    if (!refreshToken) {
+    const refreshing = this.tokens;
+    if (!refreshing) {
       return false;
     }
 
-    const response = await this.postJson('/api/auth/refresh', { refreshToken });
-    if (!response.ok) {
+    const response = await this.postJson('/api/auth/refresh', { refreshToken: refreshing.refreshToken });
+    const tokens = response.ok ? this.toTokens(await response.json()) : null;
+
+    // The User logged out, or in again, while this was in flight: its answer is about tokens no longer held.
+    if (this.tokens !== refreshing) {
+      return false;
+    }
+
+    if (tokens) {
+      this.setTokens(tokens);
+      return true;
+    }
+
+    // Only a refused refresh token ends the session; a server error or rate limit leaves the User logged in.
+    if (response.status === 400 || response.status === 401) {
       this.setTokens(null);
-      return false;
     }
-
-    this.setTokens(this.toTokens(await response.json()));
-    return true;
+    return false;
   }
 
   private postJson(url: string, body: unknown): Promise<Response> {

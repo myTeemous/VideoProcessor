@@ -5,8 +5,8 @@ import { formatDuration, formatResolution, rejectionText, statusLabel } from './
 
 const pageSize = 20;
 
-/** The User's Videos, newest first, a page at a time. Changing <paramref name="version"/> reloads the page. */
-export function VideoList({ page, onPageChange, version }: { page: number; onPageChange: (page: number) => void; version: number }) {
+/** The User's Videos, newest first, a page at a time. A new reloadKey reloads the page. */
+export function VideoList({ page, onPageChange, reloadKey }: { page: number; onPageChange: (page: number) => void; reloadKey: number }) {
   const { session } = useAuth();
   const [result, setResult] = useState<VideoPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -14,14 +14,14 @@ export function VideoList({ page, onPageChange, version }: { page: number; onPag
   useEffect(() => {
     let current = true;
     setError(null);
-    listVideos((url, init) => session.fetch(url, init), page, pageSize).then(
+    listVideos(session.fetch, page, pageSize).then(
       (videos) => current && setResult(videos),
       (e: unknown) => current && setError(e instanceof Error ? e.message : 'Loading your Videos failed.'),
     );
     return () => {
       current = false;
     };
-  }, [session, page, version]);
+  }, [session, page, reloadKey]);
 
   if (error) {
     return (
@@ -93,7 +93,7 @@ function DownloadButton({ video }: { video: Video }) {
       tab.opener = null;
     }
     try {
-      const link = await getVideoDownload((url, init) => session.fetch(url, init), video.id);
+      const link = await getVideoDownload(session.fetch, video.id);
       if (tab) {
         tab.location.href = link.url;
       } else {
