@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { AppHeader } from '../common/AppHeader';
 import { DownloadButton } from '../common/DownloadButton';
+import { formatBytes } from '../common/format';
 import { JobList } from '../jobs/JobList';
-import { formatBytes } from '../jobs/format';
 import { ProcessingPanel } from '../processing/ProcessingPanel';
 import { getVideo, getVideoDownload, type Video } from './api';
 import { formatDuration, formatResolution, rejectionText, statusLabel } from './format';
@@ -65,7 +65,7 @@ export function VideoPage() {
 
 function VideoDetails({ video }: { video: Video }) {
   const { session } = useAuth();
-  const m = video.metadata;
+  const metadata = video.metadata;
   return (
     <section className="panel">
       <h2>{video.fileName}</h2>
@@ -75,26 +75,26 @@ function VideoDetails({ video }: { video: Video }) {
           <span className={`status status-${video.status}`}>{statusLabel(video.status)}</span>
           {video.status === 'Rejected' && <div className="reason">{rejectionText(video.rejectionReason)}</div>}
         </dd>
-        {m && (
+        {metadata && (
           <>
             <dt>Container</dt>
-            <dd>{m.container.toUpperCase()}</dd>
+            <dd>{metadata.container.toUpperCase()}</dd>
             <dt>Duration</dt>
-            <dd>{formatDuration(m.durationSeconds)}</dd>
+            <dd>{formatDuration(metadata.durationSeconds)}</dd>
             <dt>Resolution</dt>
             <dd>{formatResolution(video)}</dd>
             <dt>Codecs</dt>
-            <dd>{[m.videoCodec, m.audioCodec ?? 'no audio'].filter(Boolean).join(', ')}</dd>
-            {m.frameRate != null && (
+            <dd>{[metadata.videoCodec, metadata.audioCodec ?? 'no audio'].filter(Boolean).join(', ')}</dd>
+            {metadata.frameRate != null && (
               <>
                 <dt>Frame rate</dt>
-                <dd>{Math.round(m.frameRate * 100) / 100} fps</dd>
+                <dd>{Math.round(metadata.frameRate * 100) / 100} fps</dd>
               </>
             )}
-            {m.bitrate != null && (
+            {metadata.bitrate != null && (
               <>
                 <dt>Bitrate</dt>
-                <dd>{Math.round(m.bitrate / 1000)} kbps</dd>
+                <dd>{Math.round(metadata.bitrate / 1000)} kbps</dd>
               </>
             )}
           </>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { MediaMetadata, Video } from '../videos/api';
-import { buildRequest, offeredOperations, resizeHeightsFor } from './operations';
+import type { MediaMetadata } from '../api/contracts';
+import type { Video } from '../videos/api';
+import { buildRequest, offeredOperations, parseTimestamp, resizeHeightsFor } from './operations';
 
 function readyVideo(metadata: Partial<MediaMetadata> = {}): Video {
   return {
@@ -95,6 +96,15 @@ describe('buildRequest', () => {
     });
   });
 
+  it('names the end of the Video exactly, not rounded to a whole second', () => {
+    expect(
+      buildRequest(readyVideo({ durationSeconds: 59.6 }), 'ThumbnailExtraction', { timestampSeconds: '59.8' }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: { timestampSeconds: ['Must be before the end of the Video, at 0:59.6.'] },
+    });
+  });
+
   it('takes any Thumbnail timestamp when the Video’s duration isn’t known', () => {
     expect(
       buildRequest(readyVideo({ durationSeconds: null }), 'ThumbnailExtraction', { timestampSeconds: '5:00' }),
@@ -159,5 +169,21 @@ describe('buildRequest', () => {
 
   it('builds an Audio extraction with no body', () => {
     expect(buildRequest(readyVideo(), 'AudioExtraction', {})).toEqual({ ok: true, body: null });
+  });
+});
+
+describe('parseTimestamp', () => {
+  it('reads seconds, m:ss and h:mm:ss', () => {
+    expect(parseTimestamp('75.5')).toBe(75.5);
+    expect(parseTimestamp(' 1:15.5 ')).toBe(75.5);
+    expect(parseTimestamp('1:02:05')).toBe(3725);
+  });
+
+  it('refuses minutes or seconds of 60 or more after the first part, and anything that isn’t a time', () => {
+    expect(parseTimestamp('1:75')).toBeNull();
+    expect(parseTimestamp('1:60:00')).toBeNull();
+    expect(parseTimestamp('')).toBeNull();
+    expect(parseTimestamp('-5')).toBeNull();
+    expect(parseTimestamp('1::5')).toBeNull();
   });
 });

@@ -9,6 +9,8 @@ import { JobList } from './JobList';
 // The Api's largest page of Videos. The Video filter offers the newest this many; a link can still filter by any.
 const videoChoices = 100;
 
+const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * All the User's Jobs, filterable by Video and status. The filters live in the URL, so a filtered list can be linked.
  */
@@ -17,7 +19,9 @@ export function JobsPage() {
   const [params, setParams] = useSearchParams();
   const [videos, setVideos] = useState<Video[]>([]);
 
-  const videoId = params.get('videoId') ?? undefined;
+  const videoIdParam = params.get('videoId');
+  // Anything else in the URL would only get the Api's 400 for a malformed id.
+  const videoId = videoIdParam && guid.test(videoIdParam) ? videoIdParam : undefined;
   const statusParam = params.get('status');
   const status = jobStatuses.find((s) => s === statusParam);
 
@@ -25,7 +29,8 @@ export function JobsPage() {
     let current = true;
     // Only names for the filter and the list; without them the Jobs still show.
     listVideos(session.fetch, 1, videoChoices).then(
-      (page) => current && setVideos(page.items),
+      // Only Ready Videos can have Jobs.
+      (page) => current && setVideos(page.items.filter((v) => v.status === 'Ready')),
       () => {},
     );
     return () => {

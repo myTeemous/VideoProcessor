@@ -1,6 +1,7 @@
 import type { Operation } from '../processing/operations';
+import { formatBytes, formatTime } from '../common/format';
 import { formatDuration } from '../videos/format';
-import type { Job, JobParameters, Output } from './api';
+import type { JobParameters, Output } from './api';
 
 const operationLabels: Record<Operation, string> = {
   ThumbnailExtraction: 'Thumbnail extraction',
@@ -47,24 +48,7 @@ export function describeOutput(output: Output): string {
   return parts.join(' · ');
 }
 
-export function formatBytes(bytes: number): string {
-  const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return unit === 0 ? `${value} ${units[0]}` : `${value.toFixed(1)} ${units[unit]}`;
-}
 
-export function formatCreatedAt(job: Job): string {
-  return new Date(job.createdAt).toLocaleString();
-}
-
-/** Seconds as m:ss, keeping tenths when there are any: 75.5 → "1:15.5". */
-function formatTime(seconds: number): string {
-  const whole = Math.floor(seconds);
-  const tenths = Math.round((seconds - whole) * 10);
-  return tenths > 0 && tenths < 10 ? `${formatDuration(whole)}.${tenths}` : formatDuration(seconds);
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString();
 }

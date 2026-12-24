@@ -1,6 +1,6 @@
 import type { FieldErrors } from '../api/errors';
 import type { Video } from '../videos/api';
-import { formatDuration } from '../videos/format';
+import { formatTime } from '../common/format';
 
 export type Operation = 'ThumbnailExtraction' | 'Trim' | 'Convert' | 'Resize' | 'AudioExtraction' | 'Compress';
 
@@ -83,7 +83,7 @@ export function buildRequest(video: Video, operation: Operation, values: FormVal
     errors[field] = [message];
   };
   const duration = video.metadata?.durationSeconds ?? null;
-  const end = duration == null ? '' : `the end of the Video, at ${formatDuration(duration)}`;
+  const end = duration == null ? '' : `the end of the Video, at ${formatTime(duration)}`;
 
   /** The field read as a time, or null after recording why it can't be. */
   const time = (field: string): number | null => {
@@ -156,6 +156,10 @@ export function buildRequest(video: Video, operation: Operation, values: FormVal
 export function parseTimestamp(text: string): number | null {
   const parts = text.trim().split(':');
   if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) {
+    return null;
+  }
+  // Only the first part may run past 59: "1:75" is a typo, not 2:15.
+  if (parts.slice(1).some((p) => Number(p) >= 60)) {
     return null;
   }
   return parts.reduce((total, part) => total * 60 + Number(part), 0);

@@ -1,10 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { ApiError, type FieldErrors } from '../api/errors';
+import { formatTime } from '../common/format';
 import { useAuth } from '../auth/AuthContext';
 import { submitOperation, type Job } from '../jobs/api';
 import { operationLabel } from '../jobs/format';
 import type { Video } from '../videos/api';
-import { formatDuration } from '../videos/format';
 import {
   buildRequest,
   compressPresets,
@@ -95,7 +95,7 @@ function OperationForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [submission, setSubmission] = useState<Submission>({ kind: 'idle' });
 
-  const set = (field: string) => (value: string) => setValues((v) => ({ ...v, [field]: value }));
+  const setField = (field: string, value: string) => setValues((v) => ({ ...v, [field]: value }));
 
   /** Splits errors into those shown on this form's fields and the rest, shown for the whole form. */
   function showErrors(errors: FieldErrors, fallback: string) {
@@ -142,11 +142,17 @@ function OperationForm({
   const duration = video.metadata?.durationSeconds;
   const timeHint = 'Seconds, or m:ss.';
   const fieldProps = (field: string) => ({ field, errors: fieldErrors[field] });
-  const textInput = (field: string) => (
-    <input id={field} value={values[field] ?? ''} onChange={(e) => set(field)(e.target.value)} />
-  );
-  const beforeEnd = duration != null ? `${timeHint} Before ${formatDuration(duration)}.` : timeHint;
-  const noLaterThanEnd = duration != null ? `${timeHint} No later than ${formatDuration(duration)}.` : timeHint;
+  // Binds an input to its value, and ties it to its hint and errors so assistive technology reads them with it.
+  const inputProps = (field: string) => ({
+    id: field,
+    value: values[field] ?? '',
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setField(field, e.target.value),
+    'aria-describedby': `${field}-hint ${field}-error`,
+    'aria-invalid': fieldErrors[field] ? true : undefined,
+  });
+  const textInput = (field: string) => <input {...inputProps(field)} />;
+  const beforeEnd = duration != null ? `${timeHint} Before ${formatTime(duration)}.` : timeHint;
+  const noLaterThanEnd = duration != null ? `${timeHint} No later than ${formatTime(duration)}.` : timeHint;
 
   return (
     <form className="operation-form" onSubmit={submit} noValidate>
@@ -169,7 +175,7 @@ function OperationForm({
 
       {operation === 'Convert' && (
         <Field label="Container" {...fieldProps('container')}>
-          <select id="container" value={values.container} onChange={(e) => set('container')(e.target.value)}>
+          <select {...inputProps('container')}>
             {convertContainers.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
@@ -181,7 +187,7 @@ function OperationForm({
 
       {operation === 'Resize' && (
         <Field label="Height" hint="The width follows, keeping the aspect ratio." {...fieldProps('height')}>
-          <select id="height" value={values.height} onChange={(e) => set('height')(e.target.value)}>
+          <select {...inputProps('height')}>
             {resizeHeightsFor(video).map((h) => (
               <option key={h} value={h}>
                 {h}p
@@ -201,17 +207,15 @@ function OperationForm({
             {...fieldProps('crf')}
           >
             <input
-              id="crf"
+              {...inputProps('crf')}
               type="number"
               min={crfRange.min}
               max={crfRange.max}
               step={1}
-              value={values.crf}
-              onChange={(e) => set('crf')(e.target.value)}
             />
           </Field>
           <Field label="Preset" hint="Slower makes a smaller file at the same quality." {...fieldProps('preset')}>
-            <select id="preset" value={values.preset} onChange={(e) => set('preset')(e.target.value)}>
+            <select {...inputProps('preset')}>
               {compressPresets.map((p) => (
                 <option key={p} value={p}>
                   {p}
@@ -252,12 +256,18 @@ function Field({
     <div className={errors ? 'field invalid' : 'field'}>
       <label htmlFor={field}>{label}</label>
       {children}
-      {hint && <div className="reason">{hint}</div>}
-      {errors?.map((message) => (
-        <div key={message} className="error" id={`${field}-error`}>
-          {message}
+      {hint && (
+        <div className="reason" id={`${field}-hint`}>
+          {hint}
         </div>
-      ))}
+      )}
+      {errors && (
+        <div className="error" id={`${field}-error`}>
+          {errors.map((message) => (
+            <div key={message}>{message}</div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { DownloadLink } from '../videos/api';
+import type { DownloadLink } from '../api/contracts';
 
 /** Fetches a short-lived download link only when asked, so it never expires on the page. */
 export function DownloadButton({

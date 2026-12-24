@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { DownloadButton } from '../common/DownloadButton';
 import { getOutputDownload, listJobs, needsPolling, type Job, type JobPage, type JobStatus } from './api';
-import { describeOutput, describeParameters, formatCreatedAt, operationLabel } from './format';
+import { describeOutput, describeParameters, formatDateTime, operationLabel } from './format';
 
 const pageSize = 20;
 const pollIntervalMs = 3000;
@@ -29,6 +29,9 @@ export function JobList({ videoId, status, videoNames, reloadKey = 0 }: JobListP
   // The Jobs on screen, read when a poll fails to decide whether to try again.
   const shown = useRef<Job[]>([]);
 
+  // A new Job is the newest, so a reload goes back to the first page, where it is.
+  useEffect(() => setPage(1), [reloadKey]);
+
   useEffect(() => {
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -39,6 +42,12 @@ export function JobList({ videoId, status, videoNames, reloadKey = 0 }: JobListP
     listJobs(session.fetch, { page, pageSize, videoId, status }).then(
       (jobs) => {
         if (!current) {
+          return;
+        }
+        // Filtered by Pending or Processing, Jobs leave the list as they finish and can empty a later page.
+        const lastPage = Math.max(1, Math.ceil(jobs.totalCount / pageSize));
+        if (jobs.items.length === 0 && page > lastPage) {
+          setPage(lastPage);
           return;
         }
         shown.current = jobs.items;
@@ -93,7 +102,7 @@ export function JobList({ videoId, status, videoNames, reloadKey = 0 }: JobListP
             {videoNames && <th>Video</th>}
             <th>Status</th>
             <th>Created</th>
-            <th>Result</th>
+            <th>Output</th>
           </tr>
         </thead>
         <tbody>
@@ -107,9 +116,9 @@ export function JobList({ videoId, status, videoNames, reloadKey = 0 }: JobListP
               <td>
                 <span className={`status status-${job.status}`}>{job.status}</span>
               </td>
-              <td>{formatCreatedAt(job)}</td>
+              <td>{formatDateTime(job.createdAt)}</td>
               <td>
-                <JobResult job={job} />
+                <JobOutput job={job} />
               </td>
             </tr>
           ))}
@@ -130,7 +139,8 @@ export function JobList({ videoId, status, videoNames, reloadKey = 0 }: JobListP
   );
 }
 
-function JobResult({ job }: { job: Job }) {
+/** The Job's Output and its download link once Completed, its error once Failed, otherwise its progress. */
+function JobOutput({ job }: { job: Job }) {
   const { session } = useAuth();
   if (job.status === 'Failed') {
     return <span className="error">{job.errorMessage ?? 'The Job failed.'}</span>;

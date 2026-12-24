@@ -1,6 +1,6 @@
+import type { DownloadLink, MediaMetadata } from '../api/contracts';
 import { send, type AuthorizedFetch } from '../api/send';
-import type { Operation } from '../processing/operations';
-import type { DownloadLink, MediaMetadata } from '../videos/api';
+import type { compressPresets, convertContainers, Operation } from '../processing/operations';
 
 export type JobStatus = 'Pending' | 'Processing' | 'Completed' | 'Failed';
 
@@ -10,10 +10,10 @@ export const jobStatuses: readonly JobStatus[] = ['Pending', 'Processing', 'Comp
 export type JobParameters =
   | { operation: 'ThumbnailExtraction'; timestampSeconds: number }
   | { operation: 'Trim'; startSeconds: number; endSeconds: number }
-  | { operation: 'Convert'; container: string }
+  | { operation: 'Convert'; container: (typeof convertContainers)[number]['value'] }
   | { operation: 'Resize'; width: number; height: number }
   | { operation: 'AudioExtraction' }
-  | { operation: 'Compress'; crf: number; preset: string };
+  | { operation: 'Compress'; crf: number; preset: (typeof compressPresets)[number] };
 
 export type OutputMediaType = 'Video' | 'Image' | 'Audio';
 

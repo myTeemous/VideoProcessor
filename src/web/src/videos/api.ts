@@ -1,22 +1,9 @@
+import type { DownloadLink, MediaMetadata } from '../api/contracts';
 import { send, type AuthorizedFetch } from '../api/send';
-
-export type { AuthorizedFetch };
 
 export type VideoStatus = 'AwaitingUpload' | 'Ready' | 'Rejected';
 
 export type VideoRejectionReason = 'NotAVideo' | 'ContainerNotAllowed' | 'TooLarge';
-
-export interface MediaMetadata {
-  container: string;
-  durationSeconds: number | null;
-  width: number | null;
-  height: number | null;
-  videoCodec: string | null;
-  audioCodec: string | null;
-  bitrate: number | null;
-  frameRate: number | null;
-  hasAudio: boolean;
-}
 
 export interface Video {
   id: string;
@@ -40,11 +27,6 @@ export interface VideoPage {
 export interface UploadSlot {
   videoId: string;
   uploadUrl: string;
-  expiresAt: string;
-}
-
-export interface DownloadLink {
-  url: string;
   expiresAt: string;
 }
 
