@@ -1,6 +1,10 @@
-/** Seconds as m:ss or h:mm:ss, keeping any fraction to the millisecond: 59.6 → "0:59.6", 3725 → "1:02:05". */
+/**
+ * Seconds as m:ss or h:mm:ss, keeping any fraction to the millisecond: 59.6 → "0:59.6", 3725 → "1:02:05". Rounds down,
+ * so a duration shown as a limit is one the Video reaches: 4.0336 → "0:04.033", never "0:04.034".
+ */
 export function formatTime(seconds: number): string {
-  const millis = Math.round(seconds * 1000);
+  // The small allowance keeps binary fractions such as 1.005 × 1000 = 1004.999… from losing a millisecond.
+  const millis = Math.floor(seconds * 1000 + 1e-6);
   const whole = Math.floor(millis / 1000);
   const fraction = millis % 1000 === 0 ? '' : `.${String(millis % 1000).padStart(3, '0')}`.replace(/0+$/, '');
   const h = Math.floor(whole / 3600);

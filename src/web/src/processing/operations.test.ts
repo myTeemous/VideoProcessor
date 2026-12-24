@@ -105,6 +105,19 @@ describe('buildRequest', () => {
     });
   });
 
+  it('names an end of the Video that a Trim can actually end at', () => {
+    const video = readyVideo({ durationSeconds: 4.0336 });
+
+    expect(buildRequest(video, 'Trim', { startSeconds: '0', endSeconds: '0:04.034' })).toEqual({
+      ok: false,
+      fieldErrors: { endSeconds: ['Must be no later than the end of the Video, at 0:04.033.'] },
+    });
+    expect(buildRequest(video, 'Trim', { startSeconds: '0', endSeconds: '0:04.033' })).toEqual({
+      ok: true,
+      body: { startSeconds: 0, endSeconds: 4.033 },
+    });
+  });
+
   it('takes any Thumbnail timestamp when the Video’s duration isn’t known', () => {
     expect(
       buildRequest(readyVideo({ durationSeconds: null }), 'ThumbnailExtraction', { timestampSeconds: '5:00' }),
