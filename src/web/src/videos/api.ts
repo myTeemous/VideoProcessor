@@ -1,7 +1,6 @@
-import { readApiError } from '../api/errors';
+import { send, type AuthorizedFetch } from '../api/send';
 
-/** fetch with the User's access token: AuthSession.fetch. */
-export type AuthorizedFetch = (input: string, init?: RequestInit) => Promise<Response>;
+export type { AuthorizedFetch };
 
 export type VideoStatus = 'AwaitingUpload' | 'Ready' | 'Rejected';
 
@@ -65,19 +64,6 @@ export function getVideoDownload(fetch: AuthorizedFetch, videoId: string): Promi
   return send(fetch, `/api/videos/${videoId}/download`);
 }
 
-async function send<T>(fetch: AuthorizedFetch, url: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  const init: RequestInit = {};
-  if (options.method) {
-    init.method = options.method;
-  }
-  if (options.body !== undefined) {
-    init.headers = { 'Content-Type': 'application/json' };
-    init.body = JSON.stringify(options.body);
-  }
-
-  const response = await fetch(url, init);
-  if (!response.ok) {
-    throw await readApiError(response);
-  }
-  return (await response.json()) as T;
+export function getVideo(fetch: AuthorizedFetch, videoId: string): Promise<Video> {
+  return send(fetch, `/api/videos/${videoId}`);
 }

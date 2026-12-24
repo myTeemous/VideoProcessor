@@ -144,3 +144,113 @@ button.link {
   justify-content: flex-end;
   margin-top: 0.75rem;
 }
+
+.nav {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.nav a {
+  color: #2f5fd0;
+  text-decoration: none;
+}
+
+.nav a.active {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.panel {
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+  background: #fff;
+  border: 1px solid #dfe1e6;
+  border-radius: 6px;
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.details dt {
+  color: #5e6c84;
+}
+
+.details dd {
+  margin: 0;
+}
+
+.operations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #dfe1e6;
+  border-radius: 4px;
+}
+
+.operations label {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.operations label.unavailable {
+  color: #97a0af;
+}
+
+.operation-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 420px;
+}
+
+.operation-form button {
+  justify-self: start;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.field input,
+.field select,
+.filters select {
+  padding: 0.5rem;
+  border: 1px solid #c1c7d0;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.field.invalid input,
+.field.invalid select {
+  border-color: #b3261e;
+}
+
+.filters {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.status-Pending,
+.status-Processing {
+  color: #8a6d00;
+}
+
+.status-Completed {
+  color: #1e6b34;
+}
+
+.status-Failed {
+  color: #b3261e;
+}

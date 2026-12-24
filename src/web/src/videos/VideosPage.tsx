@@ -1,21 +1,15 @@
 import { useState } from 'react';
-import { useAuth } from '../auth/AuthContext';
+import { AppHeader } from '../common/AppHeader';
 import { AddVideoForm } from './AddVideoForm';
 import { VideoList } from './VideoList';
 
 export function VideosPage() {
-  const { session } = useAuth();
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
 
   return (
     <>
-      <header className="top">
-        <strong>VideoProcessor</strong>
-        <button type="button" className="link" onClick={() => session.logout()}>
-          Log out
-        </button>
-      </header>
+      <AppHeader />
       <main>
         <AddVideoForm
           onAdded={() => {
