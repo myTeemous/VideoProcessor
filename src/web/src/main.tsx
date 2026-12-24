@@ -5,6 +5,8 @@ import { AuthProvider } from './auth/AuthContext';
 import { LoginPage, RegisterPage } from './auth/AuthPages';
 import { RequireAuth } from './auth/RequireAuth';
 import { AuthSession } from './auth/session';
+import { JobsPage } from './jobs/JobsPage';
+import { VideoPage } from './videos/VideoPage';
 import { VideosPage } from './videos/VideosPage';
 import './styles.css';
 
@@ -24,6 +26,22 @@ createRoot(document.getElementById('root')!).render(
             element={
               <RequireAuth>
                 <VideosPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/videos/:id"
+            element={
+              <RequireAuth>
+                <VideoPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/jobs"
+            element={
+              <RequireAuth>
+                <JobsPage />
               </RequireAuth>
             }
           />

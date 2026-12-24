@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
-import { getVideoDownload, listVideos, type Video, type VideoPage } from './api';
+import { DownloadButton } from '../common/DownloadButton';
+import { getVideoDownload, listVideos, type VideoPage } from './api';
 import { formatDuration, formatResolution, rejectionText, statusLabel } from './format';
 
 const pageSize = 20;
@@ -53,14 +55,20 @@ export function VideoList({ page, onPageChange, reloadKey }: { page: number; onP
         <tbody>
           {result.items.map((video) => (
             <tr key={video.id}>
-              <td>{video.fileName}</td>
+              <td>
+                {video.status === 'Ready' ? <Link to={`/videos/${video.id}`}>{video.fileName}</Link> : video.fileName}
+              </td>
               <td>
                 <span className={`status status-${video.status}`}>{statusLabel(video.status)}</span>
                 {video.status === 'Rejected' && <div className="reason">{rejectionText(video.rejectionReason)}</div>}
               </td>
               <td>{formatDuration(video.metadata?.durationSeconds)}</td>
               <td>{formatResolution(video)}</td>
-              <td>{video.status === 'Ready' && <DownloadButton video={video} />}</td>
+              <td>
+                {video.status === 'Ready' && (
+                  <DownloadButton getLink={() => getVideoDownload(session.fetch, video.id)} />
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -77,40 +85,5 @@ export function VideoList({ page, onPageChange, reloadKey }: { page: number; onP
         </button>
       </nav>
     </section>
-  );
-}
-
-/** Fetches a short-lived download link only when asked, so it never expires on the page. */
-function DownloadButton({ video }: { video: Video }) {
-  const { session } = useAuth();
-  const [error, setError] = useState<string | null>(null);
-
-  async function download() {
-    setError(null);
-    // Opened before the request so the browser treats it as a response to the click, not a popup.
-    const tab = window.open('about:blank', '_blank');
-    if (tab) {
-      tab.opener = null;
-    }
-    try {
-      const link = await getVideoDownload(session.fetch, video.id);
-      if (tab) {
-        tab.location.href = link.url;
-      } else {
-        window.location.assign(link.url);
-      }
-    } catch (e) {
-      tab?.close();
-      setError(e instanceof Error ? e.message : 'The download link could not be created.');
-    }
-  }
-
-  return (
-    <>
-      <button type="button" className="link" onClick={download}>
-        Download
-      </button>
-      {error && <div className="error">{error}</div>}
-    </>
   );
 }

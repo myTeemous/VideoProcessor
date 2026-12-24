@@ -1,4 +1,5 @@
-import { confirm, createUploadSlot, type AuthorizedFetch, type Video } from './api';
+import type { AuthorizedFetch } from '../api/send';
+import { confirm, createUploadSlot, type Video } from './api';
 
 /** Uploads a file to an Upload slot URL, reporting the bytes sent so far. */
 export type BlockUploader = (
