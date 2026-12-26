@@ -5,6 +5,8 @@ namespace VideoProcessor.Core.Domain;
 /// (for example an audio Output); audio codec is null when it has no audio stream.
 /// </summary>
 /// <param name="Container">The container FFprobe detected, normalised to a short name such as mp4, mov, webm, mkv or avi.</param>
+/// <param name="Width">The width it displays at in square pixels, upright, which can differ from the stored pixel width.</param>
+/// <param name="Height">The height it displays at, upright.</param>
 public sealed record MediaMetadata(
     string Container,
     TimeSpan? Duration,

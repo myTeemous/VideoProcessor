@@ -16,6 +16,8 @@ public static class FFmpegArguments
             ThumbnailParameters thumbnail =>
             [
                 .. Input(inputPath, seekTo: thumbnail.Timestamp),
+                // Image viewers ignore a JPEG's pixel aspect ratio: write square pixels at the size the Video displays at.
+                "-vf", "scale=round(iw*sar):ih,setsar=1",
                 "-frames:v", "1",
                 "-q:v", "2",
                 // Write a single image, not an image sequence.
@@ -43,7 +45,8 @@ public static class FFmpegArguments
             [
                 .. Input(inputPath),
                 .. FirstVideoAndAudio,
-                "-vf", string.Create(CultureInfo.InvariantCulture, $"scale={resize.Width}:{resize.Height}"),
+                // The width already allows for the Video's pixel aspect ratio, so the Output's pixels are square.
+                "-vf", string.Create(CultureInfo.InvariantCulture, $"scale={resize.Width}:{resize.Height},setsar=1"),
                 .. Encoding(resize.Container),
                 "-y", outputPath,
             ],

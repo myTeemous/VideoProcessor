@@ -66,4 +66,24 @@ public sealed class ResizeJobTests(AppFixture app)
         job.Output!.Metadata.Height.Should().Be(720);
         job.Output.Metadata.Width.Should().Be(404, "480 x 720 / 854 is 404.7, rounded to an even width");
     }
+
+    [Theory]
+    // Stored as 720x480 with 32:27 pixels: it plays at 16:9.
+    [InlineData("anamorphic-480p.mp4", 360, 640)]
+    // The same with a 90° display rotation: it plays at 9:16.
+    [InlineData("anamorphic-rotated.mp4", 480, 270)]
+    public async Task Resize_of_a_video_with_non_square_pixels_keeps_its_displayed_aspect_ratio_in_square_pixels(
+        string sampleClip, int height, int expectedWidth)
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        var videoId = await UploadVideo(client, sampleClip);
+
+        var submitted = await SubmitResize(client, videoId, height);
+        var job = await PollUntilFinished(app, client, submitted.Id);
+
+        job.Status.Should().Be("Completed", job.ErrorMessage);
+        job.Output!.Metadata.Width.Should().Be(expectedWidth);
+        job.Output.Metadata.Height.Should().Be(height);
+        (await OutputFile.StoredFrameAsync(client, job.Id)).Should().Be($"{expectedWidth},{height},1:1");
+    }
 }
