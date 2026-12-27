@@ -17,7 +17,7 @@ public sealed class FFmpegOptions
     /// <summary>The ffprobe executable: a name found on PATH, or a full path.</summary>
     public string FFprobePath { get; set; } = "ffprobe";
 
-    /// <summary>How long a probe may run before it is killed and the input treated as unreadable.</summary>
+    /// <summary>How long a probe may run before it is killed. A timeout is a temporary failure, not a verdict on the file.</summary>
     public TimeSpan ProbeTimeout { get; set; } = TimeSpan.FromSeconds(60);
 }
 

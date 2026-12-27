@@ -17,6 +17,9 @@ Where a Video is in its lifecycle: **AwaitingUpload** (a slot was issued but no 
 The file format that wraps a Video's streams, such as mp4, mov, webm, mkv or avi, as FFprobe detects it. Trim and Resize keep the Video's container; Convert writes mp4 or webm.
 _Avoid_: Format (alone), extension
 
+**Media metadata**:
+What FFprobe finds in a file: container, duration, dimensions, codecs, bitrate and frame rate. Both Videos and Outputs have it, so "media" is right here and wherever else something covers any file FFprobe reads. A Video alone is never "media".
+
 **Upload slot**:
 Permission, issued to a User, to upload one file for one Video directly to storage within a short time window.
 
