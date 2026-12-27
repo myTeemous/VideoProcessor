@@ -10,7 +10,7 @@ public sealed class UploadOptions
     private static readonly string[] DefaultAllowedContainers = ["mp4", "mov", "webm", "mkv", "avi"];
 
     /// <summary>
-    /// Containers, as FFprobe detects them, that a Video may use; mp4, mov, webm, mkv and avi when empty.
+    /// Containers, as FFprobe detects them, that a Video may use; <see cref="DefaultAllowedContainers"/> when empty.
     /// Not initialised with the defaults, because configuration binding appends to an existing array
     /// rather than replacing it.
     /// </summary>
