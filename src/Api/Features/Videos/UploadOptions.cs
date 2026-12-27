@@ -7,7 +7,7 @@ public sealed class UploadOptions
 
     public long MaxSizeBytes { get; set; } = 5L * 1024 * 1024 * 1024;
 
-    public static readonly string[] DefaultAllowedContainers = ["mp4", "mov", "webm", "mkv", "avi"];
+    private static readonly string[] DefaultAllowedContainers = ["mp4", "mov", "webm", "mkv", "avi"];
 
     /// <summary>
     /// Containers, as FFprobe detects them, that a Video may use; <see cref="DefaultAllowedContainers"/> when empty.
@@ -15,6 +15,11 @@ public sealed class UploadOptions
     /// rather than replacing it.
     /// </summary>
     public string[] AllowedContainers { get; set; } = [];
+
+    /// <summary>Whether a Video may use <paramref name="container"/>, as FFprobe detected it.</summary>
+    public bool AllowsContainer(string container) =>
+        (AllowedContainers.Length > 0 ? AllowedContainers : DefaultAllowedContainers)
+        .Contains(container, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>How long an Upload slot's write-only URL stays valid.</summary>
     public TimeSpan SlotLifetime { get; set; } = TimeSpan.FromHours(1);

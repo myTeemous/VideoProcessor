@@ -157,7 +157,7 @@ public sealed class ConfirmUploadHandler(
             return;
         }
 
-        var readUrl = storage.GetVideoReadUrl(copyName, options.Value.ProbeUrlLifetime);
+        var readUrl = storage.GetVideoReadUrl(copyName, time.GetUtcNow().Add(options.Value.ProbeUrlLifetime));
         var probe = await videoProcessor.ProbeAsync(readUrl.AbsoluteUri, cancellationToken);
         var now = time.GetUtcNow();
 
@@ -165,7 +165,7 @@ public sealed class ConfirmUploadHandler(
         {
             video.Reject(size, VideoRejectionReason.NotAVideo, now);
         }
-        else if (!options.Value.AllowedContainers.Contains(probe.Value.Container, StringComparer.OrdinalIgnoreCase))
+        else if (!options.Value.AllowsContainer(probe.Value.Container))
         {
             video.Reject(size, VideoRejectionReason.ContainerNotAllowed, now);
         }

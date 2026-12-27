@@ -184,6 +184,7 @@ Users should be able to retrieve the status of their processing jobs.
 - File-scoped namespaces
 - Always pass CancellationToken to async methods
 - Request-shape validation (required fields, ranges, allowed values) in FluentValidation validators, auto-registered via assembly scanning. Checks against stored data (e.g. a timestamp within the Video's duration) go in the handler after the 404 and 409 checks and return `Error.Validation(code, message, field)` (ADR-0006)
+- Slice handlers are classes named `[UseCase]Handler` under `Api/Features`, auto-registered via assembly scanning (`AddFeatureHandlers`). A new slice needs one edit in `Program.cs`: mapping its endpoint
 - Always create a new branch based off of main when making changes
 
 ### Patterns We DON'T Use (Never Suggest)

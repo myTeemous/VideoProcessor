@@ -48,30 +48,9 @@ builder.Services.AddDataProtection()
     .PersistKeysToDbContext<AppDbContext>();
 
 builder.Services.AddOptions<UploadOptions>()
-    .BindConfiguration(UploadOptions.SectionName)
-    .PostConfigure(options =>
-    {
-        if (options.AllowedContainers.Length == 0)
-        {
-            options.AllowedContainers = UploadOptions.DefaultAllowedContainers;
-        }
-    });
-builder.Services.AddScoped<CreateUploadSlotHandler>();
-builder.Services.AddScoped<ConfirmUploadHandler>();
+    .BindConfiguration(UploadOptions.SectionName);
+builder.Services.AddFeatureHandlers();
 builder.Services.AddSingleton<ConfirmsInProgress>();
-builder.Services.AddScoped<GetVideoHandler>();
-builder.Services.AddScoped<ListVideosHandler>();
-builder.Services.AddScoped<GetVideoDownloadHandler>();
-builder.Services.AddScoped<DeleteVideoHandler>();
-builder.Services.AddScoped<ExtractThumbnailHandler>();
-builder.Services.AddScoped<TrimVideoHandler>();
-builder.Services.AddScoped<ConvertVideoHandler>();
-builder.Services.AddScoped<ResizeVideoHandler>();
-builder.Services.AddScoped<ExtractAudioHandler>();
-builder.Services.AddScoped<CompressVideoHandler>();
-builder.Services.AddScoped<GetJobHandler>();
-builder.Services.AddScoped<ListJobsHandler>();
-builder.Services.AddScoped<GetOutputDownloadHandler>();
 builder.Services.AddOptions<DownloadOptions>()
     .BindConfiguration(DownloadOptions.SectionName)
     .Validate(options => options.UrlLifetime > TimeSpan.Zero, "Downloads:UrlLifetime must be positive.")

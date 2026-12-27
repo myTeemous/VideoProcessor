@@ -156,6 +156,29 @@ public sealed class UploadVideoTests(AppFixture app)
         video.Metadata.Should().BeNull();
     }
 
+    [Theory]
+    // FFprobe is killed before it can finish.
+    [InlineData("FFmpeg:ProbeTimeout", "00:00:00.001")]
+    // The URL FFprobe reads through has already expired, so storage refuses it.
+    [InlineData("Uploads:ProbeUrlLifetime", "-01:00:00")]
+    public async Task Confirming_while_FFprobe_cannot_read_the_file_returns_500_and_can_be_retried(
+        string setting, string value)
+    {
+        var failing = await app.CreateAuthenticatedClientAsync(new Dictionary<string, string?> { [setting] = value });
+        var slot = await CreateSlotAndUpload(failing, "with-audio.mp4");
+
+        var response = await failing.PostAsync($"/videos/{slot.VideoId}/confirm", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+
+        // The same User, through an Api whose FFprobe works.
+        var working = app.CreateClient();
+        working.DefaultRequestHeaders.Authorization = failing.DefaultRequestHeaders.Authorization;
+        var video = await working.GetFromJsonAsync<ConfirmedVideo>($"/videos/{slot.VideoId}");
+        video!.Status.Should().Be("AwaitingUpload", "a temporary failure says nothing about the file");
+        (await Confirm(working, slot)).Status.Should().Be("Ready");
+    }
+
     [Fact]
     public async Task Confirming_a_blob_larger_than_the_maximum_rejects_the_video_whatever_size_was_declared()
     {
