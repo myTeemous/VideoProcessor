@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
@@ -101,6 +102,15 @@ public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobSto
             Uploads.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Create | BlobSasPermissions.Write, expiresAt),
             blobService.Uri);
 
+    /// <summary>
+    /// A new name for one Confirm's copy of an upload. Every Confirm copies to a name of its own, so overlapping ones
+    /// can't overwrite the file another has validated. It starts with the upload's name, so every copy can be found.
+    /// </summary>
+    public static string NewCopyName(string uploadName) => $"{uploadName}-{RandomNumberGenerator.GetHexString(16, lowercase: true)}";
+
+    /// <summary>The upload's name, from either its own name or the name of a copy of it.</summary>
+    private static string UploadName(string blobName) => blobName.Split('-')[0];
+
     /// <summary>The upload blob's size in bytes, or null when nothing has been uploaded.</summary>
     public async Task<long?> GetUploadSizeAsync(string blobName, CancellationToken cancellationToken)
     {
@@ -116,14 +126,15 @@ public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobSto
     }
 
     /// <summary>
-    /// Copies the upload blob into the videos container, service side, and returns the copy's size. Validate the copy,
+    /// Copies the upload blob into the videos container as <paramref name="copyName"/>, service side, and returns the
+    /// copy's size. Validate the copy,
     /// not the upload: the upload can still be overwritten through its Upload slot URL.
     /// </summary>
-    public async Task<long> CopyUploadToVideosAsync(string blobName, CancellationToken cancellationToken)
+    public async Task<long> CopyUploadToVideosAsync(string uploadName, string copyName, CancellationToken cancellationToken)
     {
         // Within one storage account the copy is authorised by the account credential, so the source needs no SAS.
-        var source = Uploads.GetBlobClient(blobName).Uri;
-        var target = Videos.GetBlobClient(blobName);
+        var source = Uploads.GetBlobClient(uploadName).Uri;
+        var target = Videos.GetBlobClient(copyName);
 
         var copy = await target.StartCopyFromUriAsync(source, cancellationToken: cancellationToken);
         await copy.WaitForCompletionAsync(cancellationToken);
@@ -132,15 +143,30 @@ public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobSto
         return properties.Value.ContentLength;
     }
 
+    /// <summary>Deletes the Video's upload, given the Video's blob name before or after Confirm.</summary>
     public async Task DeleteUploadAsync(string blobName, CancellationToken cancellationToken) =>
-        await Uploads.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+        await Uploads.GetBlobClient(UploadName(blobName)).DeleteIfExistsAsync(cancellationToken: cancellationToken);
 
     /// <summary>Downloads the confirmed Video's file, never the upload, to a local path.</summary>
     public async Task DownloadVideoAsync(string blobName, string path, CancellationToken cancellationToken) =>
         await Videos.GetBlobClient(blobName).DownloadToAsync(path, cancellationToken);
 
-    public async Task DeleteVideoAsync(string blobName, CancellationToken cancellationToken) =>
-        await Videos.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+    /// <summary>Deletes one Confirm's copy and no other.</summary>
+    public async Task DeleteCopyAsync(string copyName, CancellationToken cancellationToken) =>
+        await Videos.GetBlobClient(copyName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Deletes every file the Video has in the videos container, given its blob name before or after Confirm: its own
+    /// and any copy a failed Confirm left. Only for a Video that is itself deleted.
+    /// </summary>
+    public async Task DeleteAllCopiesAsync(string blobName, CancellationToken cancellationToken)
+    {
+        await foreach (var copy in Videos.GetBlobsAsync(
+            BlobTraits.None, BlobStates.None, UploadName(blobName), cancellationToken))
+        {
+            await DeleteCopyAsync(copy.Name, cancellationToken);
+        }
+    }
 
     /// <summary>A URL the Api's own tools, such as FFprobe, can only read the one Video blob through.</summary>
     public Uri GetVideoReadUrl(string blobName, TimeSpan lifetime) =>

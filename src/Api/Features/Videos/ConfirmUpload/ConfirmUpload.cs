@@ -26,8 +26,14 @@ public sealed class ConfirmUploadHandler(
     VideoStorage storage,
     IVideoProcessor videoProcessor,
     IOptions<UploadOptions> options,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<ConfirmUploadHandler> logger)
 {
+    /// <summary>
+    /// How long deleting an unwanted copy may take. It goes on even if the request is aborted, up to this limit.
+    /// </summary>
+    private static readonly TimeSpan CopyDeletionGracePeriod = TimeSpan.FromSeconds(30);
+
     public async Task<Result<ConfirmUploadResponse>> HandleAsync(
         string userId,
         Guid videoId,
@@ -49,7 +55,17 @@ public sealed class ConfirmUploadHandler(
             return Error.Validation("video.blob_missing", "No file has been uploaded for this Video.");
         }
 
-        await Validate(video, uploadSize, cancellationToken);
+        var uploadName = video.BlobName;
+        var copyName = VideoStorage.NewCopyName(uploadName);
+        try
+        {
+            await Validate(video, copyName, uploadSize, cancellationToken);
+        }
+        catch
+        {
+            await DeleteCopyAsync(copyName);
+            throw;
+        }
 
         try
         {
@@ -57,21 +73,25 @@ public sealed class ConfirmUploadHandler(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // The request that won owns the blobs now; leave them alone.
+            // The request that won owns the upload and its own copy; leave them alone.
+            await DeleteCopyAsync(copyName);
             return Error.Conflict("video.not_awaiting_upload", $"Video {videoId} was confirmed by another request.");
         }
 
+        // Any other failure to save leaves the copy: the save may have gone through, making it a Ready Video's file.
+
         // The Upload slot is spent. A Rejected Video keeps no file.
-        await storage.DeleteUploadAsync(video.BlobName, cancellationToken);
         if (video.Status == VideoStatus.Rejected)
         {
-            await storage.DeleteVideoAsync(video.BlobName, cancellationToken);
+            await DeleteCopyAsync(copyName);
         }
+
+        await storage.DeleteUploadAsync(uploadName, cancellationToken);
 
         return ToResponse(video);
     }
 
-    private async Task Validate(Video video, long uploadSize, CancellationToken cancellationToken)
+    private async Task Validate(Video video, string copyName, long uploadSize, CancellationToken cancellationToken)
     {
         // The declared size was only a hint; the blob itself must be within the limit.
         // Checked before copying so an oversized upload is never copied.
@@ -82,7 +102,7 @@ public sealed class ConfirmUploadHandler(
         }
 
         // From here on only the copy counts: the upload can still change through its Upload slot URL.
-        var size = await storage.CopyUploadToVideosAsync(video.BlobName, cancellationToken);
+        var size = await storage.CopyUploadToVideosAsync(video.BlobName, copyName, cancellationToken);
         if (size > options.Value.MaxSizeBytes)
         {
             video.Reject(size, VideoRejectionReason.TooLarge, time.GetUtcNow());
@@ -95,7 +115,7 @@ public sealed class ConfirmUploadHandler(
             return;
         }
 
-        var readUrl = storage.GetVideoReadUrl(video.BlobName, options.Value.ProbeUrlLifetime);
+        var readUrl = storage.GetVideoReadUrl(copyName, options.Value.ProbeUrlLifetime);
         var probe = await videoProcessor.ProbeAsync(readUrl.AbsoluteUri, cancellationToken);
         var now = time.GetUtcNow();
 
@@ -109,7 +129,24 @@ public sealed class ConfirmUploadHandler(
         }
         else
         {
-            video.MarkReady(size, probe.Value, now);
+            video.MarkReady(copyName, size, probe.Value, now);
+        }
+    }
+
+    /// <summary>
+    /// Deletes this Confirm's copy. A failure is only logged, so it can't hide how the Confirm ended; the copy then goes
+    /// when the Video is deleted or swept.
+    /// </summary>
+    private async Task DeleteCopyAsync(string copyName)
+    {
+        using var grace = new CancellationTokenSource(CopyDeletionGracePeriod);
+        try
+        {
+            await storage.DeleteCopyAsync(copyName, grace.Token);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Could not delete the unwanted copy {BlobName}.", copyName);
         }
     }
 

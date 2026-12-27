@@ -31,7 +31,7 @@ public sealed class DeleteVideoTests(AppFixture app)
         (await client.GetAsync($"/jobs/{job.Id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await videoFile.ExistsAsync()).Value.Should().BeFalse("the Video's file is deleted with it");
         (await outputFile.ExistsAsync()).Value.Should().BeFalse("its Outputs' files are deleted with it");
-        (await app.GetBlobsExistAsync(blobName)).Should().Be((false, false));
+        (await app.CountBlobsAsync(blobName)).Should().Be((0, 0));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class DeleteVideoTests(AppFixture app)
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await client.GetAsync($"/videos/{videoId}")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await GetJob(client, jobId)).Status.Should().Be("Processing");
-        (await app.GetBlobsExistAsync(blobName)).Video.Should().BeTrue();
+        (await app.CountBlobsAsync(blobName)).Copies.Should().Be(1);
     }
 
     [Fact]
@@ -87,14 +87,14 @@ public sealed class DeleteVideoTests(AppFixture app)
         var slot = await CreateSlotAndUpload(client, "with-audio.mp4");
 
         // What a Confirm that failed after copying leaves behind (ADR-0005).
-        await app.ReplaceVideoFileAsync(slot.VideoId, BinaryData.FromString("partial copy"));
+        await app.LeaveCopyAsync(slot.VideoId);
         var blobName = await app.GetBlobNameAsync(slot.VideoId);
 
         var response = await client.DeleteAsync($"/videos/{slot.VideoId}");
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await client.GetAsync($"/videos/{slot.VideoId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await app.GetBlobsExistAsync(blobName)).Should().Be((false, false));
+        (await app.CountBlobsAsync(blobName)).Should().Be((0, 0));
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class DeleteVideoTests(AppFixture app)
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await owner.GetAsync($"/videos/{videoId}")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await app.GetBlobsExistAsync(await app.GetBlobNameAsync(videoId))).Video.Should().BeTrue();
+        (await app.CountBlobsAsync(await app.GetBlobNameAsync(videoId))).Copies.Should().Be(1);
     }
 
     [Fact]
