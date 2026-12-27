@@ -57,7 +57,7 @@ public sealed class BlobStorageOptions
 /// container and copied into the videos container at Confirm, so the Upload slot URL, which stays valid for a while,
 /// can never change a file after it was validated (ADR-0005).
 /// </summary>
-public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobStorageOptions> options, TimeProvider time)
+public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobStorageOptions> options)
 {
     private BlobContainerClient Uploads => blobService.GetBlobContainerClient(options.Value.UploadsContainer);
 
@@ -142,9 +142,9 @@ public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobSto
     public async Task DeleteVideoAsync(string blobName, CancellationToken cancellationToken) =>
         await Videos.GetBlobClient(blobName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
 
-    /// <summary>A URL the Api's own tools, such as FFprobe, can only read the one Video blob through.</summary>
-    public Uri GetVideoReadUrl(string blobName, TimeSpan lifetime) =>
-        Videos.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Read, time.GetUtcNow().Add(lifetime));
+    /// <summary>A URL the Api's own tools, such as FFprobe, can only read the one Video blob through, valid until <paramref name="expiresAt"/>.</summary>
+    public Uri GetVideoReadUrl(string blobName, DateTimeOffset expiresAt) =>
+        Videos.GetBlobClient(blobName).GenerateSasUri(BlobSasPermissions.Read, expiresAt);
 
     /// <summary>A URL a browser can only read the one Video blob through, valid until <paramref name="expiresAt"/>.</summary>
     public Uri GetVideoDownloadUrl(string blobName, DateTimeOffset expiresAt) =>
