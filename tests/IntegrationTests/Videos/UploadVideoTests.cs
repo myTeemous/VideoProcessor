@@ -121,6 +121,8 @@ public sealed class UploadVideoTests(AppFixture app)
     [InlineData("anamorphic-480p.mp4", 853, 480)]
     // The same with a 90° display rotation: upright it is 480x720 with 27:32 pixels, so it plays at 9:16.
     [InlineData("anamorphic-rotated.mp4", 405, 720)]
+    // Stored as 720x480 claiming 100:1 pixels, which no real video has: the claim is ignored.
+    [InlineData("extreme-pixel-aspect.mp4", 720, 480)]
     public async Task Confirming_a_video_with_non_square_pixels_reports_the_width_and_height_it_displays_at(
         string sampleClip, int width, int height)
     {

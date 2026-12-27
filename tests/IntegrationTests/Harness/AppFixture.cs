@@ -91,6 +91,11 @@ public class AppFixture : IAsyncLifetime
         return probe.Value;
     }
 
+    /// <summary>Runs an Operation the way the Worker does, for parameters no endpoint would create.</summary>
+    public Task<Result<MediaMetadata>> RunOperationAsync(OperationParameters parameters, string inputPath, string outputPath) =>
+        Api.Services.GetRequiredService<IVideoProcessor>()
+            .RunOperationAsync(parameters, inputPath, outputPath, CancellationToken.None);
+
     /// <summary>
     /// Writes a Video's file in the videos container, which no endpoint can do. Lets a test make FFmpeg fail on a Video
     /// that passed Confirm, or leave the copy a Confirm that failed partway would.

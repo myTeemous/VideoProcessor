@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Azure.Storage.Blobs;
+using VideoProcessor.Core.Domain;
 using VideoProcessor.IntegrationTests.Harness;
 using static VideoProcessor.IntegrationTests.Jobs.JobApi;
 using static VideoProcessor.IntegrationTests.Videos.VideoApi;
@@ -85,5 +86,42 @@ public sealed class ResizeJobTests(AppFixture app)
         job.Output!.Metadata.Width.Should().Be(expectedWidth);
         job.Output.Metadata.Height.Should().Be(height);
         (await OutputFile.StoredFrameAsync(client, job.Id)).Should().Be($"{expectedWidth},{height},1:1");
+    }
+
+    [Fact]
+    public async Task Resize_to_a_width_worked_out_from_the_stored_pixels_still_plays_at_the_videos_aspect_ratio()
+    {
+        // Videos confirmed before metadata allowed for pixel aspect ratio have their stored width, 720, on record, so
+        // their Resize Jobs ask for 540x360. No endpoint can create one now, so this runs the Operation directly.
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.mp4");
+        try
+        {
+            var result = await app.RunOperationAsync(
+                new ResizeParameters(Width: 540, Height: 360, Container.Mp4),
+                SampleClip("anamorphic-480p.mp4"),
+                path);
+
+            result.IsSuccess.Should().BeTrue();
+            result.Value.Width.Should().Be(640, "the Video plays at 16:9");
+            result.Value.Height.Should().Be(360);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task Resize_of_a_video_claiming_an_implausible_pixel_aspect_ratio_completes()
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        var videoId = await UploadVideo(client, "extreme-pixel-aspect.mp4"); // 720x480 claiming 100:1 pixels
+
+        var submitted = await SubmitResize(client, videoId, height: 360);
+        var job = await PollUntilFinished(app, client, submitted.Id);
+
+        job.Status.Should().Be("Completed", job.ErrorMessage);
+        job.Output!.Metadata.Width.Should().Be(540);
+        job.Output.Metadata.Height.Should().Be(360);
     }
 }

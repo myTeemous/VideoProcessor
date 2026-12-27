@@ -34,8 +34,9 @@ internal sealed record FFprobeOutput(
         var (width, height) = quarterTurn ? (video?.Height, video?.Width) : (video?.Width, video?.Height);
 
         // Pixels that aren't square (widescreen DVDs, typically) stretch the width when played. Turning the frame
-        // turns its pixels too, which inverts their aspect ratio.
-        if (ParseRatio(video?.SampleAspectRatio) is { } storedPixelAspect)
+        // turns its pixels too, which inverts their aspect ratio. An implausible ratio is ignored.
+        if (ParseRatio(video?.SampleAspectRatio) is { } storedPixelAspect
+            && storedPixelAspect is >= 1.0 / MediaMetadata.MaxPixelStretch and <= MediaMetadata.MaxPixelStretch)
         {
             var pixelAspect = quarterTurn ? 1 / storedPixelAspect : storedPixelAspect;
             width = width is { } w ? Math.Max((int)Math.Round(w * pixelAspect, MidpointRounding.AwayFromZero), 1) : null;

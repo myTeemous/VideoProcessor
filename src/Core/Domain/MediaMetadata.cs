@@ -17,6 +17,12 @@ public sealed record MediaMetadata(
     long? Bitrate,
     double? FrameRate)
 {
+    /// <summary>
+    /// The most a pixel is believed to be stretched, either way. Real video stays near 2:1; a file claiming more is
+    /// treated as having square pixels, since the claim could make a small frame too large to encode.
+    /// </summary>
+    public const int MaxPixelStretch = 4;
+
     public bool HasVideo => VideoCodec is not null;
 
     public bool HasAudio => AudioCodec is not null;

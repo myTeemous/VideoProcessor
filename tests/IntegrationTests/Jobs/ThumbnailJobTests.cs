@@ -94,4 +94,18 @@ public sealed class ThumbnailJobTests(AppFixture app)
         job.Output.Metadata.Height.Should().Be(480);
         (await OutputFile.StoredFrameAsync(client, job.Id)).Should().Be("853,480,1:1");
     }
+
+    [Fact]
+    public async Task Thumbnail_of_a_video_claiming_an_implausible_pixel_aspect_ratio_has_its_stored_size()
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        // Stored as 720x480 claiming 100:1 pixels: 72000 pixels wide, more than a JPEG can be.
+        var videoId = await UploadVideo(client, "extreme-pixel-aspect.mp4");
+
+        var submitted = await SubmitThumbnail(client, videoId, timestampSeconds: 1.0);
+        var job = await PollUntilFinished(app, client, submitted.Id);
+
+        job.Status.Should().Be("Completed", job.ErrorMessage);
+        (await OutputFile.StoredFrameAsync(client, job.Id)).Should().Be("720,480,1:1");
+    }
 }

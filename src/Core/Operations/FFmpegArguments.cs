@@ -17,7 +17,7 @@ public static class FFmpegArguments
             [
                 .. Input(inputPath, seekTo: thumbnail.Timestamp),
                 // Image viewers ignore a JPEG's pixel aspect ratio: write square pixels at the size the Video displays at.
-                "-vf", "scale=round(iw*sar):ih,setsar=1",
+                "-vf", DisplaySize,
                 "-frames:v", "1",
                 "-q:v", "2",
                 // Write a single image, not an image sequence.
@@ -45,8 +45,7 @@ public static class FFmpegArguments
             [
                 .. Input(inputPath),
                 .. FirstVideoAndAudio,
-                // The width already allows for the Video's pixel aspect ratio, so the Output's pixels are square.
-                "-vf", string.Create(CultureInfo.InvariantCulture, $"scale={resize.Width}:{resize.Height},setsar=1"),
+                "-vf", string.Create(CultureInfo.InvariantCulture, $"scale={resize.Width}:{resize.Height},{SquareUnlessDistorting}"),
                 .. Encoding(resize.Container),
                 "-y", outputPath,
             ],
@@ -73,6 +72,22 @@ public static class FFmpegArguments
             _ => throw new ArgumentOutOfRangeException(
                 nameof(parameters), parameters.GetType().Name, "No FFmpeg mapping for this Operation."),
         };
+
+    /// <summary>
+    /// Scales to square pixels at the size <see cref="MediaMetadata"/> reports: like the probe, it ignores a pixel aspect
+    /// ratio too far from square to be real.
+    /// </summary>
+    private static readonly string DisplaySize = string.Create(
+        CultureInfo.InvariantCulture,
+        $"scale='round(iw*if(between(sar,1/{MediaMetadata.MaxPixelStretch},{MediaMetadata.MaxPixelStretch}),sar,1))':ih,setsar=1");
+
+    /// <summary>
+    /// After a scale, which adjusts the pixel aspect ratio to keep the picture's shape: makes the pixels square if that
+    /// moves the displayed width by no more than rounding it did (2 pixels). A bigger difference means the width was
+    /// worked out from the stored pixels, as it was for Videos confirmed before their metadata allowed for pixel aspect
+    /// ratio; keeping FFmpeg's ratio then keeps the picture undistorted.
+    /// </summary>
+    private const string SquareUnlessDistorting = "setsar=sar='if(lte(abs(sar-1)*w,2),1,sar)':max=10000";
 
     /// <summary>The codecs FFmpeg re-encodes with, chosen so the container can hold them.</summary>
     private static string[] Encoding(Container container) => container switch
