@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using Azure;
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using VideoProcessor.IntegrationTests.Harness;
 using static VideoProcessor.IntegrationTests.Videos.VideoApi;
 
@@ -157,6 +159,35 @@ public sealed class UploadVideoTests(AppFixture app)
     }
 
     [Fact]
+    public async Task Confirming_a_playlist_rejects_the_video_without_requesting_the_urls_in_it()
+    {
+        // Stands in for a host on the Api's network that the User can't reach but wants FFprobe to.
+        using var internalHost = new TcpListener(IPAddress.Loopback, 0);
+        internalHost.Start();
+        var connection = AcceptAndDropAsync(internalHost);
+        var playlist = $"""
+            #EXTM3U
+            #EXT-X-TARGETDURATION:2
+            #EXTINF:2,
+            http://{internalHost.LocalEndpoint}/segment.ts
+            #EXT-X-ENDLIST
+
+            """.ReplaceLineEndings("\n");
+        var client = await app.CreateAuthenticatedClientAsync();
+        var slot = await CreateSlot(client, "holiday.mp4", declaredSize: playlist.Length);
+        // The uploader chooses the content type, which is what makes FFprobe accept a playlist over HTTP.
+        await new BlobClient(slot.UploadUrl).UploadAsync(
+            BinaryData.FromString(playlist),
+            new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = "application/vnd.apple.mpegurl" } });
+
+        var video = await Confirm(client, slot);
+
+        connection.IsCompleted.Should().BeFalse("FFprobe must not connect to a host named in an uploaded file");
+        video.Status.Should().Be("Rejected");
+        video.RejectionReason.Should().Be("NotAVideo");
+    }
+
+    [Fact]
     public async Task Confirming_a_blob_larger_than_the_maximum_rejects_the_video_whatever_size_was_declared()
     {
         var client = await app.CreateAuthenticatedClientAsync();
@@ -212,6 +243,11 @@ public sealed class UploadVideoTests(AppFixture app)
         var response = await app.CreateClient().PostAsJsonAsync("/videos", new { fileName = "holiday.mp4", size = 1024 });
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    private static async Task AcceptAndDropAsync(TcpListener listener)
+    {
+        using var connection = await listener.AcceptTcpClientAsync();
     }
 
     private static async Task<ConfirmedVideo> Confirm(HttpClient client, UploadSlot slot)
