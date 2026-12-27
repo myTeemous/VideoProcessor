@@ -151,20 +151,64 @@ public sealed class VideoStorage(BlobServiceClient blobService, IOptions<BlobSto
     public async Task DownloadVideoAsync(string blobName, string path, CancellationToken cancellationToken) =>
         await Videos.GetBlobClient(blobName).DownloadToAsync(path, cancellationToken);
 
-    /// <summary>Deletes one Confirm's copy and no other.</summary>
-    public async Task DeleteCopyAsync(string copyName, CancellationToken cancellationToken) =>
-        await Videos.GetBlobClient(copyName).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+    /// <summary>Deletes one Confirm's copy and no other, stopping it first if it is still being written.</summary>
+    public async Task DeleteCopyAsync(string copyName, CancellationToken cancellationToken)
+    {
+        var copy = Videos.GetBlobClient(copyName);
+        try
+        {
+            await copy.DeleteIfExistsAsync(cancellationToken: cancellationToken);
+        }
+        catch (RequestFailedException e) when (e.ErrorCode == BlobErrorCode.PendingCopyOperation)
+        {
+            // The copy runs in the storage service, so a Confirm that stopped waiting for it didn't stop it.
+            var properties = await copy.GetPropertiesAsync(cancellationToken: cancellationToken);
+            if (properties.Value.CopyStatus == CopyStatus.Pending)
+            {
+                await copy.AbortCopyFromUriAsync(properties.Value.CopyId, cancellationToken: cancellationToken);
+            }
+
+            await copy.DeleteIfExistsAsync(cancellationToken: cancellationToken);
+        }
+    }
 
     /// <summary>
     /// Deletes every file the Video has in the videos container, given its blob name before or after Confirm: its own
     /// and any copy a failed Confirm left. Only for a Video that is itself deleted.
     /// </summary>
-    public async Task DeleteAllCopiesAsync(string blobName, CancellationToken cancellationToken)
+    public Task DeleteAllCopiesAsync(string blobName, CancellationToken cancellationToken) =>
+        DeleteCopiesAsync(blobName, keep: null, cancellationToken);
+
+    /// <summary>
+    /// Deletes every copy of a Video's upload except <paramref name="keep"/>. Every copy is tried; if any deletion
+    /// failed, throws at the end, naming the copies left behind.
+    /// </summary>
+    public async Task DeleteCopiesAsync(string blobName, string? keep, CancellationToken cancellationToken)
     {
+        var left = new List<string>();
+        var failures = new List<Exception>();
         await foreach (var copy in Videos.GetBlobsAsync(
             BlobTraits.None, BlobStates.None, UploadName(blobName), cancellationToken))
         {
-            await DeleteCopyAsync(copy.Name, cancellationToken);
+            if (copy.Name == keep)
+            {
+                continue;
+            }
+
+            try
+            {
+                await DeleteCopyAsync(copy.Name, cancellationToken);
+            }
+            catch (Exception e)
+            {
+                left.Add(copy.Name);
+                failures.Add(e);
+            }
+        }
+
+        if (failures.Count > 0)
+        {
+            throw new AggregateException($"Could not delete {string.Join(", ", left)}.", failures);
         }
     }
 

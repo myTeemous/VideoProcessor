@@ -198,16 +198,18 @@ public sealed class UploadVideoTests(AppFixture app)
     {
         var client = await app.CreateAuthenticatedClientAsync();
         var slot = await CreateSlotAndUpload(client, "with-audio.mp4");
-        var (pausedClient, processor) = app.CreateClientWithPausedProbes(client);
+        // Two Api instances: one instance runs only one Confirm at a time per Video.
+        var (firstClient, firstProcessor) = app.CreateClientWithPausedProbes(client);
+        var (secondClient, secondProcessor) = app.CreateClientWithPausedProbes(client);
 
         // The first Confirm has copied and probed the clip, but not saved yet...
-        var first = pausedClient.PostAsync($"/videos/{slot.VideoId}/confirm", null);
-        var firstProbe = await processor.NextPausedProbeAsync();
+        var first = firstClient.PostAsync($"/videos/{slot.VideoId}/confirm", null);
+        var firstProbe = await firstProcessor.NextPausedProbeAsync();
 
         // ...when the User replaces the upload and a second Confirm copies that.
         await new BlobClient(slot.UploadUrl).UploadAsync(BinaryData.FromString("not a video"), overwrite: true);
-        var second = pausedClient.PostAsync($"/videos/{slot.VideoId}/confirm", null);
-        var secondProbe = await processor.NextPausedProbeAsync();
+        var second = secondClient.PostAsync($"/videos/{slot.VideoId}/confirm", null);
+        var secondProbe = await secondProcessor.NextPausedProbeAsync();
 
         firstProbe.SetResult();
         (await first).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -222,6 +224,55 @@ public sealed class UploadVideoTests(AppFixture app)
             .Should().BeTrue("a Ready Video's file must be the one that was validated");
         (await app.CountBlobsAsync(await app.GetBlobNameAsync(slot.VideoId)))
             .Should().Be((0, 1), "the losing Confirm deletes its own copy");
+    }
+
+    [Fact]
+    public async Task A_confirm_that_fails_after_another_one_won_returns_409()
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        var slot = await CreateSlotAndUpload(client, "with-audio.mp4");
+        var (slowClient, slowProcessor) = app.CreateClientWithPausedProbes(client);
+        var slow = slowClient.PostAsync($"/videos/{slot.VideoId}/confirm", null);
+        var slowProbe = await slowProcessor.NextPausedProbeAsync();
+
+        (await Confirm(client, slot)).Status.Should().Be("Ready");
+
+        // The winner deleted the slow Confirm's copy, so its probe can fail to read it.
+        slowProbe.SetException(new InvalidOperationException("FFprobe could not read the file."));
+        (await slow).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [Fact]
+    public async Task Confirming_a_video_that_is_already_being_confirmed_returns_409_without_another_copy()
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        var slot = await CreateSlotAndUpload(client, "with-audio.mp4");
+        var uploadName = await app.GetBlobNameAsync(slot.VideoId);
+        var (pausedClient, processor) = app.CreateClientWithPausedProbes(client);
+        var first = pausedClient.PostAsync($"/videos/{slot.VideoId}/confirm", null);
+        var probe = await processor.NextPausedProbeAsync();
+
+        var second = await pausedClient.PostAsync($"/videos/{slot.VideoId}/confirm", null);
+
+        second.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await app.CountBlobsAsync(uploadName)).Should().Be((1, 1));
+        probe.SetResult();
+        (await first).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData("with-audio.mp4", "Ready", 1)]
+    [InlineData("not-a-video.mp4", "Rejected", 0)]
+    public async Task Confirming_deletes_copies_an_interrupted_confirm_left(string sampleClip, string status, int copies)
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        var slot = await CreateSlotAndUpload(client, sampleClip);
+        var uploadName = await app.GetBlobNameAsync(slot.VideoId);
+        await app.LeaveCopyAsync(slot.VideoId);
+
+        (await Confirm(client, slot)).Status.Should().Be(status);
+
+        (await app.CountBlobsAsync(uploadName)).Should().Be((0, copies));
     }
 
     [Fact]

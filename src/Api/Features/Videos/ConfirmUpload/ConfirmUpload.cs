@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -20,6 +21,20 @@ public sealed record ConfirmUploadResponse(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ConfirmedAt);
 
+/// <summary>
+/// The Videos this Api instance is confirming. Each Confirm makes a full-size copy, so running one at a time per Video
+/// stops repeated requests from multiplying storage. Only a limit: Confirms on other instances can still overlap, which
+/// separate copy names and the row version keep safe (ADR-0005).
+/// </summary>
+public sealed class ConfirmsInProgress
+{
+    private readonly ConcurrentDictionary<Guid, byte> _videoIds = new();
+
+    public bool TryStart(Guid videoId) => _videoIds.TryAdd(videoId, 0);
+
+    public void End(Guid videoId) => _videoIds.TryRemove(videoId, out _);
+}
+
 /// <summary>Validates an uploaded blob (ADR-0004) and makes its Video Ready or Rejected.</summary>
 public sealed class ConfirmUploadHandler(
     AppDbContext db,
@@ -27,6 +42,7 @@ public sealed class ConfirmUploadHandler(
     IVideoProcessor videoProcessor,
     IOptions<UploadOptions> options,
     TimeProvider time,
+    ConfirmsInProgress inProgress,
     ILogger<ConfirmUploadHandler> logger)
 {
     /// <summary>
@@ -50,6 +66,23 @@ public sealed class ConfirmUploadHandler(
             return Error.Conflict("video.not_awaiting_upload", $"Video {videoId} is {video.Status}, not AwaitingUpload.");
         }
 
+        if (!inProgress.TryStart(videoId))
+        {
+            return Error.Conflict("video.confirm_in_progress", $"Video {videoId} is already being confirmed.");
+        }
+
+        try
+        {
+            return await ConfirmAsync(video, cancellationToken);
+        }
+        finally
+        {
+            inProgress.End(videoId);
+        }
+    }
+
+    private async Task<Result<ConfirmUploadResponse>> ConfirmAsync(Video video, CancellationToken cancellationToken)
+    {
         if (await storage.GetUploadSizeAsync(video.BlobName, cancellationToken) is not { } uploadSize)
         {
             return Error.Validation("video.blob_missing", "No file has been uploaded for this Video.");
@@ -64,6 +97,15 @@ public sealed class ConfirmUploadHandler(
         catch
         {
             await DeleteCopyAsync(copyName);
+
+            // A Confirm on another instance that won meanwhile deleted the upload and this copy: that is a lost race,
+            // not a failure.
+            if (!await db.Videos.AnyAsync(
+                v => v.Id == video.Id && v.Status == VideoStatus.AwaitingUpload, cancellationToken))
+            {
+                return ConfirmedElsewhere(video);
+            }
+
             throw;
         }
 
@@ -75,17 +117,17 @@ public sealed class ConfirmUploadHandler(
         {
             // The request that won owns the upload and its own copy; leave them alone.
             await DeleteCopyAsync(copyName);
-            return Error.Conflict("video.not_awaiting_upload", $"Video {videoId} was confirmed by another request.");
+            return ConfirmedElsewhere(video);
         }
 
         // Any other failure to save leaves the copy: the save may have gone through, making it a Ready Video's file.
+        // A later Confirm or the sweep deletes it if not.
 
-        // The Upload slot is spent. A Rejected Video keeps no file.
-        if (video.Status == VideoStatus.Rejected)
-        {
-            await DeleteCopyAsync(copyName);
-        }
+        // Drop copies left by earlier Confirms that were interrupted: the sweep only looks at Videos AwaitingUpload.
+        // A Rejected Video keeps no file at all.
+        await DeleteOtherCopiesAsync(uploadName, keep: video.Status == VideoStatus.Ready ? copyName : null);
 
+        // The Upload slot is spent.
         await storage.DeleteUploadAsync(uploadName, cancellationToken);
 
         return ToResponse(video);
@@ -133,20 +175,29 @@ public sealed class ConfirmUploadHandler(
         }
     }
 
+    private static Error ConfirmedElsewhere(Video video) =>
+        Error.Conflict("video.not_awaiting_upload", $"Video {video.Id} was confirmed by another request.");
+
+    private Task DeleteCopyAsync(string copyName) =>
+        TryDeleteAsync(copyName, ct => storage.DeleteCopyAsync(copyName, ct));
+
+    private Task DeleteOtherCopiesAsync(string uploadName, string? keep) =>
+        TryDeleteAsync(uploadName, ct => storage.DeleteCopiesAsync(uploadName, keep, ct));
+
     /// <summary>
-    /// Deletes this Confirm's copy. A failure is only logged, so it can't hide how the Confirm ended; the copy then goes
-    /// when the Video is deleted or swept.
+    /// Deletes unwanted copies. A failure is only logged, so it can't hide how the Confirm ended; the copies then go with
+    /// a later Confirm, or when the Video is deleted or swept.
     /// </summary>
-    private async Task DeleteCopyAsync(string copyName)
+    private async Task TryDeleteAsync(string blobName, Func<CancellationToken, Task> delete)
     {
         using var grace = new CancellationTokenSource(CopyDeletionGracePeriod);
         try
         {
-            await storage.DeleteCopyAsync(copyName, grace.Token);
+            await delete(grace.Token);
         }
         catch (Exception e)
         {
-            logger.LogWarning(e, "Could not delete the unwanted copy {BlobName}.", copyName);
+            logger.LogWarning(e, "Could not delete unwanted copies of {BlobName}.", blobName);
         }
     }
 

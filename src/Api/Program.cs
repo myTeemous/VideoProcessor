@@ -58,6 +58,7 @@ builder.Services.AddOptions<UploadOptions>()
     });
 builder.Services.AddScoped<CreateUploadSlotHandler>();
 builder.Services.AddScoped<ConfirmUploadHandler>();
+builder.Services.AddSingleton<ConfirmsInProgress>();
 builder.Services.AddScoped<GetVideoHandler>();
 builder.Services.AddScoped<ListVideosHandler>();
 builder.Services.AddScoped<GetVideoDownloadHandler>();
