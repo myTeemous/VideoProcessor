@@ -38,6 +38,8 @@ internal sealed class FFmpegVideoProcessor(IOptions<FFmpegOptions> options, ILog
             // Only the protocols needed to read this input, so a crafted file (an HLS playlist, say)
             // can't make FFprobe open local files or other kinds of URL.
             "-protocol_whitelist", IsHttp(input) ? "http,https,tcp,tls" : "file",
+            // Over HTTP that isn't enough: a playlist could still name any host the Api can reach.
+            .. IsHttp(input) ? ["-format_whitelist", SelfContainedFormats] : Array.Empty<string>(),
             "-print_format", "json",
             "-show_format",
             "-show_streams",
@@ -62,9 +64,11 @@ internal sealed class FFmpegVideoProcessor(IOptions<FFmpegOptions> options, ILog
             // FFprobe echoes the input, which may be a URL carrying a SAS signature.
             var error = outcome.StandardError.Replace(input, "<input>", StringComparison.Ordinal).Trim();
 
-            // Only a file FFprobe could read but not understand is "not media". Anything else (the URL unreachable,
-            // a storage error) is an infrastructure failure, which must not be mistaken for a verdict on the file.
-            if (error.Contains(InvalidDataMessage, StringComparison.Ordinal))
+            // Only a file FFprobe could read but not understand, or in a format it may not open, is "not media".
+            // Anything else (the URL unreachable, a storage error) is an infrastructure failure, which must not be
+            // mistaken for a verdict on the file.
+            if (error.Contains(InvalidDataMessage, StringComparison.Ordinal)
+                || error.Contains(FormatRefusedMessage, StringComparison.Ordinal))
             {
                 logger.LogInformation("FFprobe found no readable media: {Error}", error);
                 return Unreadable;
@@ -121,6 +125,17 @@ internal sealed class FFmpegVideoProcessor(IOptions<FFmpegOptions> options, ILog
 
     /// <summary>FFmpeg's text for AVERROR_INVALIDDATA, printed when no demuxer recognises the input.</summary>
     private const string InvalidDataMessage = "Invalid data found when processing input";
+
+    /// <summary>FFmpeg's text for a recognised format that <c>-format_whitelist</c> leaves out.</summary>
+    private const string FormatRefusedMessage = "Format not on whitelist";
+
+    /// <summary>
+    /// The FFmpeg demuxers an uploaded file may be read with: common containers that hold their streams themselves.
+    /// Never add one that opens other files or URLs, such as hls, dash or concat: a User could then make the Api send
+    /// requests to hosts of their choosing. Which of these a Video may use is decided at Confirm; an operator who
+    /// allows a container not read by one of these has to add its demuxer here too.
+    /// </summary>
+    private const string SelfContainedFormats = "mov,matroska,avi,flv,mpegts,mpeg,ogg,asf,mxf";
 
     private static string Truncate(string text) => text.Length <= 1000 ? text : text[..1000] + "…";
 
