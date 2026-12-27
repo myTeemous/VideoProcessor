@@ -78,4 +78,34 @@ public sealed class ThumbnailJobTests(AppFixture app)
         var download = await client.GetAsync($"/jobs/{job.Id}/output/download");
         download.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
+
+    [Fact]
+    public async Task Thumbnail_of_a_video_with_non_square_pixels_has_square_pixels_at_the_size_the_video_displays_at()
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        // Stored as 720x480 with 32:27 pixels, which image viewers would ignore: it plays at 16:9.
+        var videoId = await UploadVideo(client, "anamorphic-480p.mp4");
+
+        var submitted = await SubmitThumbnail(client, videoId, timestampSeconds: 1.0);
+        var job = await PollUntilFinished(app, client, submitted.Id);
+
+        job.Status.Should().Be("Completed", job.ErrorMessage);
+        job.Output!.Metadata.Width.Should().Be(853);
+        job.Output.Metadata.Height.Should().Be(480);
+        (await OutputFile.StoredFrameAsync(client, job.Id)).Should().Be("853,480,1:1");
+    }
+
+    [Fact]
+    public async Task Thumbnail_of_a_video_claiming_an_implausible_pixel_aspect_ratio_has_its_stored_size()
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        // Stored as 720x480 claiming 100:1 pixels: 72000 pixels wide, more than a JPEG can be.
+        var videoId = await UploadVideo(client, "extreme-pixel-aspect.mp4");
+
+        var submitted = await SubmitThumbnail(client, videoId, timestampSeconds: 1.0);
+        var job = await PollUntilFinished(app, client, submitted.Id);
+
+        job.Status.Should().Be("Completed", job.ErrorMessage);
+        (await OutputFile.StoredFrameAsync(client, job.Id)).Should().Be("720,480,1:1");
+    }
 }

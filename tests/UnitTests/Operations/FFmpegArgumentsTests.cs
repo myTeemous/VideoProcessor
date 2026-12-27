@@ -17,6 +17,7 @@ public sealed class FFmpegArgumentsTests
             "-protocol_whitelist", "file",
             "-ss", "1.5",
             "-i", "/work/input",
+            "-vf", "scale='round(iw*if(between(sar,1/4,4),sar,1))':ih,setsar=1",
             "-frames:v", "1",
             "-q:v", "2",
             "-update", "1",
@@ -204,7 +205,7 @@ public sealed class ResizeArgumentsTests
             "-protocol_whitelist", "file",
             "-i", "/work/input",
             "-map", "0:v:0", "-map", "0:a:0?",
-            "-vf", "scale=640:360",
+            "-vf", "scale=640:360,setsar=sar='if(lte(abs(sar-1)*w,2),1,sar)':max=10000",
             "-c:v", "libx264", "-preset", "medium", "-crf", "23",
             "-c:a", "aac",
             "-movflags", "+faststart",
@@ -216,7 +217,7 @@ public sealed class ResizeArgumentsTests
     {
         var arguments = FFmpegArguments.For(new ResizeParameters(854, 480, Container.Webm), "in", "out.webm");
 
-        arguments.Should().ContainInConsecutiveOrder("-vf", "scale=854:480");
+        arguments.Should().ContainInConsecutiveOrder("-vf", "scale=854:480,setsar=sar='if(lte(abs(sar-1)*w,2),1,sar)':max=10000");
         arguments.Should().ContainInConsecutiveOrder("-c:v", "libvpx-vp9");
         arguments.Should().ContainInConsecutiveOrder("-c:a", "libopus");
     }
@@ -230,7 +231,7 @@ public sealed class ResizeArgumentsTests
         {
             var arguments = FFmpegArguments.For(new ResizeParameters(3840, 2160, Container.Mp4), "in", "out.mp4");
 
-            arguments.Should().ContainInConsecutiveOrder("-vf", "scale=3840:2160");
+            arguments.Should().ContainInConsecutiveOrder("-vf", "scale=3840:2160,setsar=sar='if(lte(abs(sar-1)*w,2),1,sar)':max=10000");
         }
         finally
         {

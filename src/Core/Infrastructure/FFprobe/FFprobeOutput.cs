@@ -31,12 +31,22 @@ internal sealed record FFprobeOutput(
         // Width and height as the video plays, which is how FFmpeg writes it: FFmpeg turns rotated frames (portrait
         // video from a phone, typically) upright, so a quarter turn swaps the stored dimensions.
         var quarterTurn = video?.SideData?.Any(d => d.Rotation is { } r && Math.Abs(Math.Round(r)) % 180 == 90) == true;
+        var (width, height) = quarterTurn ? (video?.Height, video?.Width) : (video?.Width, video?.Height);
+
+        // Pixels that aren't square (widescreen DVDs, typically) stretch the width when played. Turning the frame
+        // turns its pixels too, which inverts their aspect ratio. An implausible ratio is ignored.
+        if (ParseRatio(video?.SampleAspectRatio) is { } storedPixelAspect
+            && storedPixelAspect is >= 1.0 / MediaMetadata.MaxPixelStretch and <= MediaMetadata.MaxPixelStretch)
+        {
+            var pixelAspect = quarterTurn ? 1 / storedPixelAspect : storedPixelAspect;
+            width = width is { } w ? Math.Max((int)Math.Round(w * pixelAspect, MidpointRounding.AwayFromZero), 1) : null;
+        }
 
         return new MediaMetadata(
             Container: NormaliseContainer(formatName, streams),
             Duration: ParseDouble(Format.Duration) is { } seconds ? TimeSpan.FromSeconds(seconds) : null,
-            Width: quarterTurn ? video?.Height : video?.Width,
-            Height: quarterTurn ? video?.Width : video?.Height,
+            Width: width,
+            Height: height,
             VideoCodec: video?.CodecName,
             AudioCodec: audio?.CodecName,
             Bitrate: long.TryParse(Format.BitRate, CultureInfo.InvariantCulture, out var bitrate) ? bitrate : null,
@@ -88,6 +98,17 @@ internal sealed record FFprobeOutput(
 
         return numerator == 0 ? null : Math.Round(numerator / denominator, 3);
     }
+
+    /// <summary>Parses an aspect ratio such as "32:27"; "0:1" and "N/A" mean unknown.</summary>
+    private static double? ParseRatio(string? ratio)
+    {
+        var parts = ratio?.Split(':');
+        return parts is { Length: 2 }
+            && ParseDouble(parts[0]) is { } numerator and > 0
+            && ParseDouble(parts[1]) is { } denominator and > 0
+                ? numerator / denominator
+                : null;
+    }
 }
 
 internal sealed record FFprobeStream(
@@ -95,6 +116,7 @@ internal sealed record FFprobeStream(
     [property: JsonPropertyName("codec_name")] string? CodecName,
     [property: JsonPropertyName("width")] int? Width,
     [property: JsonPropertyName("height")] int? Height,
+    [property: JsonPropertyName("sample_aspect_ratio")] string? SampleAspectRatio,
     [property: JsonPropertyName("avg_frame_rate")] string? AverageFrameRate,
     [property: JsonPropertyName("r_frame_rate")] string? RealFrameRate,
     [property: JsonPropertyName("disposition")] FFprobeDisposition? Disposition,

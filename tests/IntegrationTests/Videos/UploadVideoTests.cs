@@ -117,6 +117,26 @@ public sealed class UploadVideoTests(AppFixture app)
     }
 
     [Theory]
+    // Stored as 720x480 with a 32:27 pixel aspect ratio, as widescreen DVDs are: it plays at 16:9.
+    [InlineData("anamorphic-480p.mp4", 853, 480)]
+    // The same with a 90° display rotation: upright it is 480x720 with 27:32 pixels, so it plays at 9:16.
+    [InlineData("anamorphic-rotated.mp4", 405, 720)]
+    // Stored as 720x480 claiming 100:1 pixels, which no real video has: the claim is ignored.
+    [InlineData("extreme-pixel-aspect.mp4", 720, 480)]
+    public async Task Confirming_a_video_with_non_square_pixels_reports_the_width_and_height_it_displays_at(
+        string sampleClip, int width, int height)
+    {
+        var client = await app.CreateAuthenticatedClientAsync();
+        var slot = await CreateSlotAndUpload(client, sampleClip);
+
+        var video = await Confirm(client, slot);
+
+        video.Status.Should().Be("Ready");
+        video.Metadata!.Width.Should().Be(width);
+        video.Metadata.Height.Should().Be(height);
+    }
+
+    [Theory]
     // A text file with a video extension.
     [InlineData("not-a-video.mp4", "holiday.mp4", "NotAVideo")]
     // An FLV claiming to be an MP4: the container FFprobe detects decides, not the extension.
