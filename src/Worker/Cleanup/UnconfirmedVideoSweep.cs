@@ -129,13 +129,13 @@ internal sealed class UnconfirmedVideoSweep(
             .ToListAsync(cancellationToken);
 
     /// <summary>
-    /// Deletes the Video's upload and any copy in the videos container; false when either deletion failed.
+    /// Deletes the Video's upload and any copies in the videos container; false when either deletion failed.
     /// Missing blobs are fine.
     /// </summary>
     private async Task<bool> DeleteBlobsAsync(VideoStorage storage, string blobName, CancellationToken cancellationToken)
     {
         var upload = await DeleteBlobAsync(storage.DeleteUploadAsync, "uploads", blobName, cancellationToken);
-        var video = await DeleteBlobAsync(storage.DeleteVideoAsync, "videos", blobName, cancellationToken);
+        var video = await DeleteBlobAsync(storage.DeleteAllCopiesAsync, "videos", blobName, cancellationToken);
         return upload && video;
     }
 

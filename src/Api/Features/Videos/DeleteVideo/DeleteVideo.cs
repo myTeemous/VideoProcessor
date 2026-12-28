@@ -83,7 +83,7 @@ public sealed class DeleteVideoHandler(
     }
 
     /// <summary>
-    /// Deletes the Video's file, from both containers since an unconfirmed Video may have an upload and a partial copy
+    /// Deletes the Video's file, from both containers since a Confirm that failed may have left an upload or a copy
     /// (ADR-0005), and its Outputs' files. Every file is tried; a failure is logged, not returned: the Video is
     /// already deleted.
     /// </summary>
@@ -92,7 +92,7 @@ public sealed class DeleteVideoHandler(
         using var grace = new CancellationTokenSource(FileDeletionGracePeriod);
 
         await DeleteFileAsync(videoStorage.DeleteUploadAsync, "uploads", videoBlobName, grace.Token);
-        await DeleteFileAsync(videoStorage.DeleteVideoAsync, "videos", videoBlobName, grace.Token);
+        await DeleteFileAsync(videoStorage.DeleteAllCopiesAsync, "videos", videoBlobName, grace.Token);
         foreach (var outputBlobName in outputBlobNames)
         {
             await DeleteFileAsync(outputStorage.DeleteIfExistsAsync, "outputs", outputBlobName, grace.Token);

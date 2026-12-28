@@ -20,7 +20,7 @@ public sealed class CleanupSweepTests(AppFixture app)
         // Partly uploaded, and a Confirm that failed after copying it into the videos container (ADR-0005).
         var old = await CreateSlot(client, "old.mp4", declaredSize: 1024);
         await new BlobClient(old.UploadUrl).UploadAsync(BinaryData.FromString("partial upload"));
-        await app.ReplaceVideoFileAsync(old.VideoId, BinaryData.FromString("partial copy"));
+        await app.LeaveCopyAsync(old.VideoId);
         var oldBlobName = await app.GetBlobNameAsync(old.VideoId);
         await app.BackdateVideoAsync(old.VideoId, app.Time.GetUtcNow() - Cutoff - TimeSpan.FromMinutes(1));
 
@@ -32,11 +32,11 @@ public sealed class CleanupSweepTests(AppFixture app)
 
         // The sweep deletes the row first, then the upload and its copy.
         await PollUntil(
-            async () => await app.GetBlobsExistAsync(oldBlobName) == (false, false),
+            async () => await app.CountBlobsAsync(oldBlobName) == (0, 0),
             $"Blob {oldBlobName} is still in storage.");
 
         (await client.GetAsync($"/videos/{recent.VideoId}")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await app.GetBlobsExistAsync(recentBlobName)).Upload.Should().BeTrue();
+        (await app.CountBlobsAsync(recentBlobName)).Uploads.Should().Be(1);
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class CleanupSweepTests(AppFixture app)
 
         var readyBody = (await client.GetFromJsonAsync<StatusBody>($"/videos/{ready}"))!;
         readyBody.Status.Should().Be("Ready");
-        (await app.GetBlobsExistAsync(await app.GetBlobNameAsync(ready))).Video.Should().BeTrue();
+        (await app.CountBlobsAsync(await app.GetBlobNameAsync(ready))).Copies.Should().Be(1);
 
         var rejectedBody = (await client.GetFromJsonAsync<StatusBody>($"/videos/{rejected.VideoId}"))!;
         rejectedBody.Status.Should().Be("Rejected");

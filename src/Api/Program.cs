@@ -50,6 +50,7 @@ builder.Services.AddDataProtection()
 builder.Services.AddOptions<UploadOptions>()
     .BindConfiguration(UploadOptions.SectionName);
 builder.Services.AddFeatureHandlers();
+builder.Services.AddSingleton<ConfirmsInProgress>();
 builder.Services.AddOptions<DownloadOptions>()
     .BindConfiguration(DownloadOptions.SectionName)
     .Validate(options => options.UrlLifetime > TimeSpan.Zero, "Downloads:UrlLifetime must be positive.")

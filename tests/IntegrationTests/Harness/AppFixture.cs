@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Testcontainers.Azurite;
@@ -76,6 +78,21 @@ public class AppFixture : IAsyncLifetime
         return client;
     }
 
+    /// <summary>
+    /// A client sending <paramref name="user"/>'s token to a second Api instance, on the same database and storage
+    /// account, whose probes wait for the test to release them.
+    /// </summary>
+    public (HttpClient Client, PausingVideoProcessor Processor) CreateClientWithPausedProbes(HttpClient user)
+    {
+        var processor = new PausingVideoProcessor(Api.Services.GetRequiredService<IVideoProcessor>());
+        var client = Api
+            .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+                services.Replace(ServiceDescriptor.Singleton<IVideoProcessor>(processor))))
+            .CreateClient();
+        client.DefaultRequestHeaders.Authorization = user.DefaultRequestHeaders.Authorization;
+        return (client, processor);
+    }
+
     /// <summary>The blob endpoint the Api and Worker reach storage through.</summary>
     public Uri BlobServiceUri => Api.Services.GetRequiredService<BlobServiceClient>().Uri;
 
@@ -97,8 +114,8 @@ public class AppFixture : IAsyncLifetime
             .RunOperationAsync(parameters, inputPath, outputPath, CancellationToken.None);
 
     /// <summary>
-    /// Writes a Video's file in the videos container, which no endpoint can do. Lets a test make FFmpeg fail on a Video
-    /// that passed Confirm, or leave the copy a Confirm that failed partway would.
+    /// Overwrites a Ready Video's file, which no endpoint can do. Lets a test make FFmpeg fail on a Video that passed
+    /// Confirm.
     /// </summary>
     public async Task ReplaceVideoFileAsync(Guid videoId, BinaryData content)
     {
@@ -110,6 +127,14 @@ public class AppFixture : IAsyncLifetime
             .GetBlobContainerClient(scope.ServiceProvider.GetRequiredService<IOptions<BlobStorageOptions>>().Value.VideosContainer)
             .GetBlobClient(blobName);
         await blob.UploadAsync(content, overwrite: true);
+    }
+
+    /// <summary>Leaves the copy of a Video's upload that a Confirm stopped partway, by a crash say, would.</summary>
+    public async Task LeaveCopyAsync(Guid videoId)
+    {
+        var uploadName = await GetBlobNameAsync(videoId);
+        await Api.Services.GetRequiredService<VideoStorage>()
+            .CopyUploadToVideosAsync(uploadName, VideoStorage.NewCopyName(uploadName), CancellationToken.None);
     }
 
     /// <summary>
@@ -178,14 +203,26 @@ public class AppFixture : IAsyncLifetime
             .ExecuteUpdateAsync(s => s.SetProperty(v => v.CreatedAt, createdAt));
     }
 
-    /// <summary>Whether a blob of this name is in the uploads container and in the videos container.</summary>
-    public async Task<(bool Upload, bool Video)> GetBlobsExistAsync(string blobName)
+    /// <summary>
+    /// How many blobs a Video has in the uploads container and in the videos container, given its blob name before or
+    /// after Confirm: a copy's name starts with its upload's (ADR-0005).
+    /// </summary>
+    public async Task<(int Uploads, int Copies)> CountBlobsAsync(string blobName)
     {
         var blobService = Api.Services.GetRequiredService<BlobServiceClient>();
         var options = Api.Services.GetRequiredService<IOptions<BlobStorageOptions>>().Value;
-        var upload = await blobService.GetBlobContainerClient(options.UploadsContainer).GetBlobClient(blobName).ExistsAsync();
-        var video = await blobService.GetBlobContainerClient(options.VideosContainer).GetBlobClient(blobName).ExistsAsync();
-        return (upload.Value, video.Value);
+        return (await CountAsync(options.UploadsContainer), await CountAsync(options.VideosContainer));
+
+        async Task<int> CountAsync(string container)
+        {
+            var count = 0;
+            await foreach (var blob in blobService.GetBlobContainerClient(container).GetBlobsAsync())
+            {
+                count += blob.Name.StartsWith(blobName.Split('-')[0], StringComparison.Ordinal) ? 1 : 0;
+            }
+
+            return count;
+        }
     }
 
     private ApiFactory Api => _api ?? throw new InvalidOperationException("Fixture not initialised.");
